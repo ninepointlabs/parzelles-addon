@@ -283,9 +283,9 @@ local function Slash(msg)
         elseif arg == "toggle" then
             local cfg = ns.db.char.share
             if InCombatLockdown() then ns.Print("Can't show or hide the Hand out button in combat.") return end
-            cfg.enabled = not cfg.enabled
+            cfg.button = not cfg.button
             ns.ShareButton.Refresh()
-            ns.Print("Hand out button " .. (cfg.enabled and "shown" or "hidden") .. ".")
+            ns.Print("Hand out button " .. (cfg.button and "shown" or "hidden") .. ".")
         else ns.Share.HandOut() end
     elseif cmd == "bar" then
         if arg == "move" or arg == "unlock" then

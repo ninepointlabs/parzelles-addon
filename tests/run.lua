@@ -878,6 +878,9 @@ test("hand out: plan picks usable ranks and amounts, queue by mana, trade fills,
         party2 = { guid = "G2", name = "Tilly", player = true, friend = true, class = "PRIEST", level = 24, mana = 20 },
     }
     ns.ShareButton.Refresh()
+    eq(ns.MageBar.Shown().share, nil, "Hand out button off by default (v0.2.1)")
+    ns.db.char.share.button = true
+    ns.ShareButton.Refresh()
     truthy(_G.ParzellesHandOutButton, "hand out button exists")
     truthy(ns.MageBar.Shown().share, "on the mage bar")
     eq(ns.Share.Next().name, "Tilly", "lowest mana first")
@@ -897,15 +900,12 @@ test("hand out: plan picks usable ranks and amounts, queue by mana, trade fills,
     M.Fire("TRADE_CLOSED")
     truthy(ns.Share.IsServed("G2"), "Tilly marked done after the trade completes")
     eq(ns.Share.Next().name, "Brann", "next in the list")
-    -- someone outside the group opens a trade: nothing added unless you ask
+    -- you open a trade with someone outside the group, no button: it fills itself (v0.2.1)
     S.units.NPC = { guid = "X", name = "Stranger", player = true, friend = true, level = 30 }
     S.tradeSlots = {}
     M.Fire("TRADE_SHOW")
-    M.RunTimers()
-    eq(S.tradeSlots[1], nil, "strangers get nothing automatically")
-    ns.Share.Fill(true)
-    M.RunTimers(); M.RunTimers()
-    truthy(S.tradeSlots[1], "the trade-window button fills it")
+    M.RunTimers(); M.RunTimers(); M.RunTimers()
+    truthy(S.tradeSlots[1], "any trade fills itself")
     M.Fire("TRADE_CLOSED")
     truthy(not ns.Share.IsServed("X"), "cancelled trade isn't marked")
     -- too far: no trade; whisper only if the line is turned on
@@ -1002,9 +1002,7 @@ test("hand out: class rules, partner class by name, auto-fill toggle", function(
     S.units.NPC = { guid = "Z", name = "Zed", player = true, friend = true, level = 24, noClass = true }
     lines = {}
     S.tradeSlots = {}
-    ns.db.char.share.autoOfferAnyone = true
-    M.Fire("TRADE_SHOW"); M.RunTimers(); M.RunTimers()
-    ns.db.char.share.autoOfferAnyone = false
+    M.Fire("TRADE_SHOW"); M.RunTimers(); M.RunTimers() -- a stranger, no button: any trade fills
     truthy(lines[1] and lines[1]:find("Couldn't tell Zed's class", 1, true), "unknown class said once")
     truthy(S.tradeSlots[1] and S.tradeSlots[1].count == "all", "flat 20 water")
     M.Fire("TRADE_CLOSED")
@@ -1018,6 +1016,7 @@ test("hand out: class rules, partner class by name, auto-fill toggle", function(
     truthy(S.tradeSlots[1], "your click fills it")
     M.Fire("TRADE_CLOSED")
     ns.db.char.share.autoFill = true
+    ns.db.char.share.button = false
     ns.Print = realPrint
     S.units, S.target, S.tradeSlots = {}, true, {}
     S.bagSlots, S.bagStacks = {}, nil

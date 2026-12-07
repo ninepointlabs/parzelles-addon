@@ -94,7 +94,9 @@ DB.charDefaults = {
         craftNote = true,   -- "you can make more" when a crafted one runs out
         campDing = true,    -- sound + chat line when Camp Benefits lands
     },
-    share = { enabled = true, water = 20, food = 20, autoOffer = true, autoOfferAnyone = false, announce = false,
+    -- autoFill: every trade window that opens fills itself (whoever opened it).
+    -- button: the mage bar's Hand out button (off since v0.2.1; trades fill without it).
+    share = { enabled = true, button = false, water = 20, food = 20, announce = false,
         message = "Water's up! Open a trade with me and I'll fill it.",
         autoFill = true, useClassRules = true, classRules = DB.CLASS_RULES },
     mageBar = { point = nil, locked = true },

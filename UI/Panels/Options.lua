@@ -71,7 +71,7 @@ end
 
 S["Mage buttons"] = function(L, c)
     local cfg, ai, bf = ns.db.char.conjure, ns.db.char.intellect, ns.db.char.buffs
-    L:Text("Three buttons side by side on one small bar: Conjure, Buff and Hand out (food & water). Each shows up once you know its spell. The bar is locked; press Move bar to drag it.", { size = 13 })
+    L:Text("Conjure and Buff side by side on one small bar (plus Hand out, if you turn it on in Settings > Supplies). Each shows up once you know its spell. The bar is locked; press Move bar to drag it.", { size = 13 })
     L:Buttons({
         { label = ns.MageBar.IsLocked() and "Move bar" or "Done", onClick = function() ns.MageBar.SetLocked(not ns.MageBar.IsLocked()) UI.Refresh() end,
             tip = "Unlocked, the bar shows a drag strip and every button, even idle ones. /parzelle bar move · /parzelle bar done" },
@@ -183,17 +183,15 @@ S.Supplies = function(L, c)
 
     -- Hand out
     L:Label("Hand out food & water")
-    L:Text("Left-click the Hand out button to open a trade with your target, or the next person in your group who hasn't had any yet. The trade window fills itself with that player's class amounts below; you press Trade. Right-click picks someone from your group (with their mana).", { size = 12 })
-    L:Check("Show the Hand out button", sh.enabled, function(v)
-        if InCombatLockdown() then ns.Print("Out of combat only.") return end
-        sh.enabled = v
-        ns.ShareButton.Refresh()
-    end)
+    L:Text("Open a trade with someone the usual way and the trade window fills itself with that player's class amounts below. You press Trade.", { size = 12 })
     L:Check("Fill the trade window automatically", sh.autoFill, function(v) sh.autoFill = v end,
-        "When someone opens a trade with you. Off: only trades you start with Hand out fill; otherwise press \"Add food & water\" on the trade window.")
-    L:Check("...when someone in my group opens a trade with me", sh.autoOffer, function(v) sh.autoOffer = v end)
-    L:Check("...and when anyone else does", sh.autoOfferAnyone, function(v) sh.autoOfferAnyone = v end,
-        "Off by default: strangers who open a trade with you get nothing added unless you press \"Add food & water\" on the trade window.")
+        "Every trade, whoever opens it. Off: press \"Add food & water\" on the trade window when you want it.")
+    L:Check("Hand out button on the mage bar", sh.button, function(v)
+        if InCombatLockdown() then ns.Print("Out of combat only.") return end
+        sh.button = v
+        sh.enabled = true
+        ns.ShareButton.Refresh()
+    end, "Optional. Left-click opens a trade with your target or the next person in your group; right-click picks someone (with their mana).")
     L:Check("Amounts by class", sh.useClassRules, function(v) sh.useClassRules = v UI.Refresh() end,
         "Off: everyone gets the same amounts (below), and no water for classes without mana.")
 

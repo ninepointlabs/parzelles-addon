@@ -1,5 +1,6 @@
--- Hand out button (third button on the mage bar) and the "Add food & water"
--- button on the trade window. Logic is in Modules/Share.lua.
+-- Hand out button (optional third button on the mage bar; off by default since
+-- v0.2.1, because every trade fills itself) and the "Add food & water" button
+-- on the trade window. Logic is in Modules/Share.lua.
 --
 --   Left-click:  open a trade with your target (a friendly player), or the next
 --                person in your group who hasn't had food & water yet. The
@@ -45,7 +46,7 @@ end
 
 function SB.ShouldShow()
     local c = ns.db and ns.db.char.share
-    if not (c and c.enabled) then return false end
+    if not (c and c.enabled and c.button) then return false end
     return (ns.Conjure.KnownSpell("water") or ns.Conjure.KnownSpell("food")) ~= nil
 end
 
@@ -174,7 +175,7 @@ function SB.TradeButton()
     if not fillBtn then
         fillBtn = UI.Button(tf, "Add food & water", 150, 24, function() ns.Share.Fill(true) end)
         fillBtn:SetPoint("TOPLEFT", tf, "BOTTOMLEFT", 0, -2)
-        fillBtn.tip = "Parzelle's Addon: puts conjured water and food in the trade (amounts in Settings > Mage buttons). You still press Trade."
+        fillBtn.tip = "Parzelle's Addon: puts conjured water and food in the trade (amounts in Settings > Supplies). You still press Trade."
     end
     return fillBtn
 end

@@ -3,7 +3,8 @@
 -- What the client lets an addon do (checked against Blizzard's Forever UI
 -- source, wow-ui-source@forever, API documentation):
 --   * InitiateTrade(unit): opens a trade. Not restricted; we only call it from
---     your click on the Hand out button (or its menu).
+--     your click on the optional Hand out button (or its menu). Normally you
+--     open the trade yourself and the window fills itself (share.autoFill).
 --   * C_Container.PickupContainerItem / SplitContainerItem + ClickTradeButton:
 --     put a stack (or part of one) into a trade slot. Not restricted in the
 --     docs; ClickTradeButton isn't in the generated docs at all, so whether
@@ -436,14 +437,6 @@ function Share.Fill(fromClick)
     return true, totals
 end
 
-local function isGroupMember(guid)
-    if not guid then return false end
-    for _, u in ipairs(groupUnits()) do
-        if UnitExists(u) and UnitGUID(u) == guid then return true end
-    end
-    return false
-end
-
 function Share.OnTradeShow()
     local guid, name = UnitGUID("NPC"), UnitName("NPC")
     trade = { guid = guid, name = name, filled = false }
@@ -451,8 +444,9 @@ function Share.OnTradeShow()
     pending = nil
     local c = cfg()
     ns.Fire("SHARE_TRADE_SHOWN")
-    if not c.enabled then return end
-    if asked or (c.autoFill and c.autoOffer and (c.autoOfferAnyone or isGroupMember(guid))) then
+    -- Any trade, whoever opened it: you trade someone, it fills with their
+    -- class amounts (Settings > Supplies). You still press Trade.
+    if asked or c.autoFill then
         C_Timer.After(0.2, function() Share.Fill(false) end)
     end
 end

@@ -120,7 +120,8 @@ What matters right now, every time you open the window:
 
 ### The mage buttons
 
-Three buttons on one small bar: **Conjure**, **Buff** and **Hand out**.
+Two buttons on one small bar: **Conjure** and **Buff**. A third, **Hand out**, is optional and off by
+default, because trades fill themselves (below).
 
 <p align="center"><img src="docs/img/mage-bar.webp" alt="The mage bar in game: Conjure (water 19/20), Arcane Intellect (all buffed) and Hand out with water and food counts" width="420">
 <img src="docs/img/mage-bar-tooltip.webp" alt="Parzelle casting Arcane Intellect, with the buff button's tooltip" width="360"></p>
@@ -174,16 +175,15 @@ until you tick them. Mana Shield and the wards are short combat shields, so they
 - In combat it keeps what it had: the game doesn't let addons change secure buttons in a fight, and
   Forever hides buff details then. It catches up the moment combat ends.
 
-#### Hand out: food and water for your group
+#### Hand out: food and water in every trade
 
-- **Left-click** opens a trade with your target (a friendly player), or the next person in your
-  group who hasn't had any yet. People low on mana go first. **The trade window fills itself** with
-  that player's class amounts (below), in the best rank they can use. **You press Trade.**
-- **Right-click** lists your group with everyone's mana. Click a name to trade them. You can also
-  tell the group your water's up, or start the list over.
-- **Anyone in your group who opens a trade with you** gets the same offer automatically (this can be
-  turned off). Players outside your group get nothing unless you press **Add food & water** under the
-  trade window.
+- **Open a trade with anyone the usual way** (or let them open one with you): **the trade window
+  fills itself** with that player's class amounts (below), in the best rank they can use. **You
+  press Trade.** No button needed. Turn off **Fill the trade window automatically** to fill only when
+  you press **Add food & water** under the trade window.
+- **Optional Hand out button** (*Settings › Supplies*, off by default): left-click trades your target
+  or the next person in your group who hasn't had any yet (lowest mana first); right-click lists
+  your group with everyone's mana, can tell the group your water's up, or starts the list over.
 - Warriors and Rogues get food only. Amounts, auto-fill and the optional chat line ("Water's up!
   Open a trade with me and I'll fill it.") are under *Settings › Supplies*. The chat line is off
   by default and only ever sent when you click.
@@ -222,7 +222,7 @@ Under *Settings › Supplies*:
   group, guild, friends and players the addon has seen before (Forever names like "First Last"
   included). If it can't tell, chat says so and your flat amounts (20 water / 20 food) are used.
   Chat also says when you're short of stock. **Fill the trade window automatically** can be turned
-  off; then only trades you start with Hand out fill themselves.
+  off; then press **Add food & water** on the trade window when you want it.
 - **Supply control:** a separate small pair of buttons, Conjure Water and Conjure Food, with stock
   badges. Movable, lockable, three sizes. Off by default (the Conjure button already covers it).
 - **Quick Bar:** one button per kind of consumable (health potion, mana potion, food, buff food,
@@ -341,7 +341,7 @@ current trees, and one that no longer fits shows its link instead of a wrong pic
 | `/parzelle share` | Hand out: trade your target or the next person in your group |
 | `/parzelle share menu` | Pick who to hand out to (with everyone's mana) |
 | `/parzelle share reset` | Start the hand-out list over |
-| `/parzelle share toggle` | Show or hide the Hand out button |
+| `/parzelle share toggle` | Show or hide the optional Hand out button |
 | `/parzelle bar` | Move the mage buttons back to the default spot |
 | `/parzelle bar move` · `bar done` | Unlock the mage bar to drag it, then lock it again |
 | `/parzelle quickbar` | Show or hide the Quick Bar (`reset` moves it back) |
@@ -379,8 +379,8 @@ The full list is under *Settings › About the data*.
 
 Yes. It's advice and information, and it follows Blizzard's addon rules. The only things that ever
 cast a spell or use an item are your own clicks or key presses on the Conjure, Buff, Quick Bar,
-supply and travel bar buttons, one each. The Hand out button opens and fills a trade window, but the
-final Trade click is yours. No macros, nothing automatic.
+supply and travel bar buttons, one each. The trade window fills itself when it opens, but the final
+Trade click is yours. No macros, nothing automatic.
 </details>
 
 <details>
