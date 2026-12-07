@@ -54,7 +54,7 @@
     "With dual spec, talent spec one and two each keep their own Mage profile.",
     "Search at the top of the sidebar finds any spell, talent, item, quest or dungeon.",
     "The buff button does one thing per press: your own buffs first, then your group's.",
-    "Open a trade and it fills with that class's water and food. You still press Trade.",
+    "Right-click a player, Refreshments trade: it fills with that class's water and food. You still press Trade.",
     "Every page has a Sources & notes link. Unconfirmed facts are marked, never guessed.",
     "Type /parzelle or /mage to open the window.",
   ];

@@ -168,7 +168,7 @@ test("DB migration v1 -> v2 keeps every saved value, fills new keys, leaves lear
         window = { tab = "learn" },
     }
     acc, ch = ns.DB.Init(acc, ch)
-    eq(ch.schema, 2); eq(acc.schema, 2)
+    eq(ch.schema, 3); eq(acc.schema, 2)
     eq(acc.minimap.angle, 90); eq(acc.minimap.hide, true); eq(acc.percentScale, 12); eq(acc.changesRead.a, true)
     eq(ch.active, "B"); eq(ch.profiles.A.spec, "Frost"); eq(ch.profiles.B.spec, "Arcane")
     eq(ch.reminders.enabled, false); eq(ch.reminders.intellect, false)
@@ -180,7 +180,7 @@ test("DB migration v1 -> v2 keeps every saved value, fills new keys, leaves lear
     eq(ch.mageBar.point[1], "TOP"); eq(ch.mageBar.locked, true)
     eq(ch.window.tab, "home", "a saved Learn tab opens Home")
     -- new keys
-    eq(ch.share.autoFill, true); eq(ch.share.useClassRules, true)
+    eq(ch.share.autoFill, false, "ordinary trades stay empty (v0.2.2)"); eq(ch.share.useClassRules, true)
     eq(ch.share.classRules.PRIEST.water, 60); eq(ch.share.classRules.WARRIOR.water, 0); eq(ch.share.classRules.HUNTER.food, 40)
     truthy(ch.share.classRules ~= ns.DB.CLASS_RULES and ch.share.classRules.PRIEST ~= ns.DB.CLASS_RULES.PRIEST, "a copy, not the defaults table")
     eq(ch.buffs.others, true); eq(ch.buffs.warn, 60); eq(ch.buffs.watch.amplify, false); eq(ch.buffs.watch.dampen, false)
@@ -192,6 +192,12 @@ test("DB migration v1 -> v2 keeps every saved value, fills new keys, leaves lear
     ch.share.classRules.PRIEST.water = 80
     acc, ch = ns.DB.Init(acc, ch)
     eq(ch.share.classRules.PRIEST.water, 80, "edited rule kept")
+    -- v0.2.0/v0.2.1 saved autoFill = true by default: switched off once (schema 3), then the player's choice sticks
+    local _, c2 = ns.DB.Init({}, { schema = 2, share = { autoFill = true, water = 7 } })
+    eq(c2.schema, 3); eq(c2.share.autoFill, false, "ordinary trades stay empty after the update"); eq(c2.share.water, 7)
+    c2.share.autoFill = true
+    _, c2 = ns.DB.Init({}, c2)
+    eq(c2.share.autoFill, true, "turning it back on sticks")
     ns.DB.Init(ParzellesAddonDB, ParzellesAddonCharDB)
 end)
 
@@ -900,12 +906,15 @@ test("hand out: plan picks usable ranks and amounts, queue by mana, trade fills,
     M.Fire("TRADE_CLOSED")
     truthy(ns.Share.IsServed("G2"), "Tilly marked done after the trade completes")
     eq(ns.Share.Next().name, "Brann", "next in the list")
-    -- you open a trade with someone outside the group, no button: it fills itself (v0.2.1)
+    -- an ordinary trade stays empty (v0.2.2); the trade-window button fills it
     S.units.NPC = { guid = "X", name = "Stranger", player = true, friend = true, level = 30 }
     S.tradeSlots = {}
     M.Fire("TRADE_SHOW")
     M.RunTimers(); M.RunTimers(); M.RunTimers()
-    truthy(S.tradeSlots[1], "any trade fills itself")
+    eq(S.tradeSlots[1], nil, "ordinary trade stays empty")
+    ns.Share.Fill(true)
+    M.RunTimers(); M.RunTimers()
+    truthy(S.tradeSlots[1], "the trade-window button fills it")
     M.Fire("TRADE_CLOSED")
     truthy(not ns.Share.IsServed("X"), "cancelled trade isn't marked")
     -- too far: no trade; whisper only if the line is turned on
@@ -965,7 +974,20 @@ test("hand out: class rules, partner class by name, auto-fill toggle", function(
     local lines = {}
     local realPrint = ns.Print
     ns.Print = function(m) table.insert(lines, tostring(m)) end
-    -- a Priest opens a trade: 60 water + 20 food
+    -- right-click Tilly > Refreshments trade: the trade opens and fills, 60 water + 20 food
+    ns.ShareButton.InstallMenus()
+    truthy(M.menus.MENU_UNIT_PARTY and M.menus.MENU_UNIT_TARGET and M.menus.MENU_UNIT_FRIEND, "menu hooks on portraits, party frames, chat names")
+    eq(#M.OpenMenu("MENU_UNIT_PLAYER", { unit = "player" }), 0, "not on yourself")
+    S.units.boar = { guid = "B1", name = "Boar", player = false, friend = false }
+    eq(#M.OpenMenu("MENU_UNIT_TARGET", { unit = "boar" }), 0, "not on NPCs")
+    eq(#M.OpenMenu("MENU_UNIT_FRIEND", { name = "Nobody" }), 0, "not on a chat name nobody near matches")
+    local items = M.OpenMenu("MENU_UNIT_FRIEND", { name = "Tilly-Server" })
+    eq(items[1] and items[1].text, "Refreshments trade", "chat name matched to the party member")
+    items = M.OpenMenu("MENU_UNIT_PARTY", { unit = "party2" })
+    eq(#items, 1); eq(items[1].text, "Refreshments trade")
+    M.trades = {}
+    items[1].fn()
+    eq(M.trades[1], "party2", "the menu opens the trade")
     S.units.NPC = S.units.party2
     S.tradeSlots = {}
     M.Fire("TRADE_SHOW"); M.RunTimers(); M.RunTimers(); M.RunTimers(); M.RunTimers()
@@ -977,7 +999,8 @@ test("hand out: class rules, partner class by name, auto-fill toggle", function(
     eq(water, 60, "Priest: 60 water"); eq(food, 20, "Priest: 20 food")
     truthy(lines[#lines]:find("(Priest)", 1, true), "chat names the class")
     M.Fire("TRADE_CLOSED")
-    -- a Warrior: no water, 40 food
+    -- "Also fill ordinary trades" on: a Warrior opens one: no water, 40 food
+    ns.db.char.share.autoFill = true
     S.units.NPC = S.units.party1
     S.tradeSlots = {}
     M.Fire("TRADE_SHOW"); M.RunTimers(); M.RunTimers(); M.RunTimers()
@@ -1002,11 +1025,11 @@ test("hand out: class rules, partner class by name, auto-fill toggle", function(
     S.units.NPC = { guid = "Z", name = "Zed", player = true, friend = true, level = 24, noClass = true }
     lines = {}
     S.tradeSlots = {}
-    M.Fire("TRADE_SHOW"); M.RunTimers(); M.RunTimers() -- a stranger, no button: any trade fills
+    M.Fire("TRADE_SHOW"); M.RunTimers(); M.RunTimers() -- still "Also fill ordinary trades"
     truthy(lines[1] and lines[1]:find("Couldn't tell Zed's class", 1, true), "unknown class said once")
     truthy(S.tradeSlots[1] and S.tradeSlots[1].count == "all", "flat 20 water")
     M.Fire("TRADE_CLOSED")
-    -- auto-fill off: a group member's trade isn't filled; the trade-window button still works
+    -- option off again: an ordinary trade stays empty; the trade-window button still works
     ns.db.char.share.autoFill = false
     S.units.NPC = S.units.party1
     S.tradeSlots = {}
@@ -1015,7 +1038,6 @@ test("hand out: class rules, partner class by name, auto-fill toggle", function(
     ns.Share.Fill(true); M.RunTimers(); M.RunTimers()
     truthy(S.tradeSlots[1], "your click fills it")
     M.Fire("TRADE_CLOSED")
-    ns.db.char.share.autoFill = true
     ns.db.char.share.button = false
     ns.Print = realPrint
     S.units, S.target, S.tradeSlots = {}, true, {}

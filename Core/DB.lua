@@ -5,7 +5,8 @@
 --                                      mage bar, buffs, supplies, Quick Bar
 --
 -- Schema history (DB.Migrate): 1 = v0.1.x; 2 = v0.2.0 (buff queue, supplies,
--- Quick Bar; the Learn tab is gone). Migrations only add or move keys: they
+-- Quick Bar; the Learn tab is gone); 3 = v0.2.2 (ordinary trades stay empty:
+-- share.autoFill switched off once, Tim's call after testing v0.2.1). Migrations only add or move keys: they
 -- never delete or reset what's saved.
 --
 -- Every spec-aware feature asks ns.DB.ActiveSpec(); switching profile (manually
@@ -15,7 +16,7 @@ local _, ns = ...
 local DB = {}
 ns.DB = DB
 
-DB.SCHEMA = 2
+DB.SCHEMA = 3
 DB.PROFILE_IDS = { "A", "B" }
 
 local function deepDefaults(target, defaults)
@@ -94,11 +95,12 @@ DB.charDefaults = {
         craftNote = true,   -- "you can make more" when a crafted one runs out
         campDing = true,    -- sound + chat line when Camp Benefits lands
     },
-    -- autoFill: every trade window that opens fills itself (whoever opened it).
-    -- button: the mage bar's Hand out button (off since v0.2.1; trades fill without it).
+    -- Refreshments trade (right-click a player) opens a trade that fills itself.
+    -- autoFill: also fill every ordinary trade (off since v0.2.2: they stay empty).
+    -- button: the mage bar's Hand out button (off since v0.2.1).
     share = { enabled = true, button = false, water = 20, food = 20, announce = false,
         message = "Water's up! Open a trade with me and I'll fill it.",
-        autoFill = true, useClassRules = true, classRules = DB.CLASS_RULES },
+        autoFill = false, useClassRules = true, classRules = DB.CLASS_RULES },
     mageBar = { point = nil, locked = true },
     -- Compact Conjure Water / Conjure Food control (off by default: the mage bar's Conjure button covers it).
     supply = { enabled = false, locked = true, scale = 1, badges = true, point = nil },
@@ -120,6 +122,12 @@ function DB.Migrate(account, char)
         -- v0.2.0: the Learn tab is gone. char.learn stays saved (a downgrade still works).
         if char.window and char.window.tab == "learn" then char.window.tab = "home" end
         char.schema = 2
+    end
+    if char.schema < 3 then
+        -- v0.2.2: ordinary trades stay empty; "Refreshments trade" on the right-click
+        -- menu fills. v0.2.0/v0.2.1 saved autoFill = true by default, so reset it once.
+        if type(char.share) == "table" then char.share.autoFill = false end
+        char.schema = 3
     end
     if (account.schema or 1) < 2 then account.schema = 2 end
 end

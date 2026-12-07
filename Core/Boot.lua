@@ -35,6 +35,7 @@ local function OnLogin()
     ns.RefreshMageBar()
     ns.RefreshSupplies()
     pcall(ns.Share.RememberGroup)
+    if ns.isMage then pcall(ns.ShareButton.InstallMenus) end
     ns.DualSpec.Register(f)
 
     for _, ev in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_AURA",

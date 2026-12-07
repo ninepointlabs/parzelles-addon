@@ -298,6 +298,18 @@ G.C_Container.SplitContainerItem = function(bag, slot, n) M.cursor = { bag = bag
 G.C_ChatInfo = { SendChatMessage = function(msg, chatType, _, target) table.insert(M.chat, { msg = msg, chatType = chatType, target = target }) end }
 -- Buffs: PvP flags, mounts, weapon enchants, sounds.
 M.sounds = {}
+-- Menu.ModifyMenu: M.menus[tag] = the callback; M.OpenMenu(tag, context) runs it
+-- against a root that records its buttons.
+M.menus = {}
+G.Menu = { ModifyMenu = function(tag, fn) M.menus[tag] = fn end }
+function M.OpenMenu(tag, context)
+    local root = { buttons = {} }
+    function root:CreateDivider() end
+    function root:CreateTitle() end
+    function root:CreateButton(text, fn) table.insert(self.buttons, { text = text, fn = fn }) return {} end
+    if M.menus[tag] then M.menus[tag](nil, root, context) end
+    return root.buttons
+end
 G.UnitIsPVP = function(u) if u == "player" then return S.pvp or false end return U(u) and U(u).pvp or false end
 G.IsMounted = function() return S.mounted or false end
 G.GetWeaponEnchantInfo = function()

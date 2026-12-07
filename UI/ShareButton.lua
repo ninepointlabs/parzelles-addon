@@ -180,6 +180,36 @@ function SB.TradeButton()
     return fillBtn
 end
 
+-- "Refreshments trade" on player right-click menus (portraits, party and raid
+-- frames, chat names), through the client's Menu.ModifyMenu hooks. It opens a
+-- trade that fills itself with the player's class amounts; ordinary trades
+-- stay empty. Without the Menu API, /parzelle share trades your target.
+SB.MENU_TAGS = { "PLAYER", "TARGET", "FOCUS", "PARTY", "RAID_PLAYER", "RAID", "FRIEND", "CHAT_ROSTER", "GUILD" }
+SB.MENU_LABEL = "Refreshments trade"
+
+function SB.BuildMenu(_, root, context)
+    if not ns.db or not ns.isMage or not ns.db.char.share.enabled then return end
+    if not root or not root.CreateButton then return end
+    local unit = ns.Share.UnitForMenu(context)
+    if not unit then return end
+    if root.CreateDivider then root:CreateDivider() end
+    root:CreateButton(SB.MENU_LABEL, function() ns.Share.RefreshmentsTrade(unit) end)
+end
+
+function SB.InstallMenus()
+    if SB.menusInstalled then return SB.menusHooked end
+    SB.menusInstalled, SB.menusHooked = true, 0
+    local menu = rawget(_G, "Menu")
+    if not (menu and menu.ModifyMenu) then return 0 end
+    for _, tag in ipairs(SB.MENU_TAGS) do
+        local ok = pcall(menu.ModifyMenu, "MENU_UNIT_" .. tag, function(owner, root, context)
+            pcall(SB.BuildMenu, owner, root, context)
+        end)
+        if ok then SB.menusHooked = SB.menusHooked + 1 end
+    end
+    return SB.menusHooked
+end
+
 ns.On("SHARE_TRADE_SHOWN", function()
     local b = SB.TradeButton()
     if b then b:SetShown(ns.db.char.share.enabled and true or false) end

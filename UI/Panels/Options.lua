@@ -183,9 +183,9 @@ S.Supplies = function(L, c)
 
     -- Hand out
     L:Label("Hand out food & water")
-    L:Text("Open a trade with someone the usual way and the trade window fills itself with that player's class amounts below. You press Trade.", { size = 12 })
-    L:Check("Fill the trade window automatically", sh.autoFill, function(v) sh.autoFill = v end,
-        "Every trade, whoever opens it. Off: press \"Add food & water\" on the trade window when you want it.")
+    L:Text("Right-click a player (their portrait, party or raid frame, or name in chat) and choose Refreshments trade. The trade opens and fills itself with that player's class amounts below; you press Trade. Ordinary trades stay empty.", { size = 12 })
+    L:Check("Also fill ordinary trades", sh.autoFill, function(v) sh.autoFill = v end,
+        "Off by default. On: every trade window fills itself, whoever opens it. \"Add food & water\" on the trade window fills one when you want it.")
     L:Check("Hand out button on the mage bar", sh.button, function(v)
         if InCombatLockdown() then ns.Print("Out of combat only.") return end
         sh.button = v

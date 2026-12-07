@@ -3,8 +3,9 @@
 -- What the client lets an addon do (checked against Blizzard's Forever UI
 -- source, wow-ui-source@forever, API documentation):
 --   * InitiateTrade(unit): opens a trade. Not restricted; we only call it from
---     your click on the optional Hand out button (or its menu). Normally you
---     open the trade yourself and the window fills itself (share.autoFill).
+--     your click on "Refreshments trade" (right-click a player) or the optional
+--     Hand out button. Those trades fill themselves; ordinary trades stay empty
+--     unless share.autoFill is on (off by default since v0.2.2).
 --   * C_Container.PickupContainerItem / SplitContainerItem + ClickTradeButton:
 --     put a stack (or part of one) into a trade slot. Not restricted in the
 --     docs; ClickTradeButton isn't in the generated docs at all, so whether
@@ -269,6 +270,42 @@ function Share.TradeWith(unit, entry)
     return true
 end
 
+-- Who a right-click menu (Menu.ModifyMenu context) is about, as a unit you can
+-- trade: its own unit, or a chat name matched against target, focus,
+-- mouseover and your group. nil for yourself, enemies, NPCs and strangers.
+local function tradeable(u)
+    return UnitExists(u) and UnitIsPlayer(u) and not UnitIsUnit(u, "player") and UnitCanAssist("player", u) and true or false
+end
+
+function Share.UnitForMenu(context)
+    if type(context) ~= "table" then return nil end
+    local unit = context.unit
+    if type(unit) == "string" and not ns.Auras.IsSecret(unit) then
+        local ok, yes = pcall(tradeable, unit)
+        if ok and yes then return unit end
+        return nil
+    end
+    local name = context.name
+    if type(name) ~= "string" or name == "" or ns.Auras.IsSecret(name) then return nil end
+    name = name:match("^[^%-]+") or name
+    local units = { "target", "focus", "mouseover" }
+    for _, u in ipairs(groupUnits()) do table.insert(units, u) end
+    for _, u in ipairs(units) do
+        local ok, yes = pcall(tradeable, u)
+        if ok and yes then
+            local un = UnitName(u)
+            if type(un) == "string" and not ns.Auras.IsSecret(un) and Share.NamesMatch(un, name) then return u end
+        end
+    end
+    return nil
+end
+
+-- "Refreshments trade" on the right-click menu (your click).
+function Share.RefreshmentsTrade(unit)
+    if InCombatLockdown() then ns.Print("You can't trade in combat.") return false end
+    return Share.TradeWith(unit)
+end
+
 -- Left-click on Hand out.
 function Share.HandOut()
     local nxt = Share.Next()
@@ -444,8 +481,9 @@ function Share.OnTradeShow()
     pending = nil
     local c = cfg()
     ns.Fire("SHARE_TRADE_SHOWN")
-    -- Any trade, whoever opened it: you trade someone, it fills with their
-    -- class amounts (Settings > Supplies). You still press Trade.
+    -- Trades you opened with Refreshments trade (or Hand out) fill with the
+    -- partner's class amounts; ordinary trades only if share.autoFill is on.
+    -- You still press Trade.
     if asked or c.autoFill then
         C_Timer.After(0.2, function() Share.Fill(false) end)
     end
