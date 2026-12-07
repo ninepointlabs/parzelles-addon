@@ -12,7 +12,9 @@ UI.SettingsSections.Reminders = function(L, c)
     if #list == 0 then L:Text(UI.Hex(UI.C.dim) .. "Nothing to check yet at your level.|r") end
     for _, r in ipairs(list) do
         local chip = r.id == "dampen" and { text = "Tip", kind = "info" } or (r.ok and { text = "OK", kind = "good" } or { text = "Missing", kind = "warn" })
-        L:Row({ chip = chip, title = r.label, sub = r.detail })
+        local sub = r.detail
+        if not r.ok and ns.Reminders.OnBuffBar(r.id) then sub = sub .. "\n" .. UI.Hex(UI.C.info) .. "On the buff button: press it (no separate pop-up).|r" end
+        L:Row({ chip = chip, title = r.label, sub = sub })
     end
     L:Text(UI.Hex(UI.C.dim) .. "Checked out of combat; missing items pop up on screen (also /parzelle remind).|r", { size = 12 })
     L:NextColumn()
@@ -24,6 +26,7 @@ UI.SettingsSections.Reminders = function(L, c)
     check("Arcane Intellect", "intellect")
     check("Armor spell (Frost/Ice/Mage Armor)", "armor")
     check("Ice Barrier (Frost only)", "iceBarrier")
+    L:Text(UI.Hex(UI.C.dim) .. "While the buff button watches a buff, it's the one place you're told about it.|r", { size = 12, indent = 30 })
     check("Conjured food, water & gem stock", "conjured")
     check("Travel reagents (once confirmed for Forever)", "reagents")
     check("Wand equipped", "wand")

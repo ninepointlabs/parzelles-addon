@@ -66,12 +66,13 @@ UI.RegisterPanel({
         L:Columns({ 0.5, 0.5 })
         L:Label("Needs attention")
         local any = false
-        for _, r in ipairs(ns.Reminders.Missing()) do
+        for _, r in ipairs(ns.Reminders.Missing(true)) do
             any = true
+            local detail = ns.Reminders.OnBuffBar(r.id) and "Press the buff button on the mage bar." or r.detail
             local chip = (r.id == "conjured" or r.id == "reagents") and { text = "Stock", kind = "warn" } or { text = "Buff", kind = "warn" }
             local btn = r.id == "conjured" and { label = "Conjure", onClick = function() UI.Select("settings", "Mage buttons") end } or nil
             L:Row({ chip = chip, title = r.label .. ((r.id == "conjured" or r.id == "reagents") and " running low" or (r.id == "wand" and ": none" or " is missing")),
-                sub = r.detail, button = btn })
+                sub = detail, button = btn })
         end
         local ups = ns.Bags.Upgrades()
         if #ups > 0 then
@@ -85,12 +86,6 @@ UI.RegisterPanel({
             any = true
             L:Row({ chip = { text = "News", kind = "info" }, title = unread .. " unread change" .. (unread == 1 and "" or "s"),
                 button = { label = "Read", onClick = function() UI.Select("news") end } })
-        end
-        local lessons = c.spec and ns.Learn.UnreadLessonCount(c.level, c.spec) or 0
-        if lessons > 0 then
-            any = true
-            L:Row({ chip = { text = "Learn", kind = "info" }, title = lessons .. " new lesson" .. (lessons == 1 and "" or "s"),
-                button = { label = "Open", onClick = function() UI.Select("learn") end } })
         end
         if not any then L:Row({ chip = { text = "All good", kind = "good" }, title = "Nothing needs your attention" }) end
 

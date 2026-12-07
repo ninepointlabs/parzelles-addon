@@ -42,8 +42,7 @@ end
 local SUBS = {
     leveling = { "Path", "Zones & dungeons", "Trainer", "Class quests", "Riding & gold", "Portals & teleports" },
     gear = { "For my level", "Best overall", "By bracket", "Consumables", "Weights" },
-    settings = { "General", "Mage buttons", "Tooltips & bags", "Reminders", "About the data", "About" },
-    learn = { "Lessons", "Spells", "Talents", "How the class works", "In a group", "Leveling", "Common mistakes" },
+    settings = { "General", "Mage buttons", "Supplies", "Tooltips & bags", "Reminders", "About the data", "About" },
     rotation = { "Solo", "Dungeon", "Raid", "Crowd control", "Mana" },
 }
 local function renderSubs(label)
@@ -71,7 +70,7 @@ end)
 test("generated data present", function()
     truthy(#ns.Data.Spells >= 30, "spells")
     for _, spec in ipairs(ns.SPEC_ORDER) do
-        truthy(ns.Data.Learn and ns.Data.Learn.rotation and ns.Data.Learn.rotation[spec] and ns.Data.Learn.rotation[spec].solo, "learn rotation " .. spec)
+        truthy(ns.Data.Play and ns.Data.Play.rotation and ns.Data.Play.rotation[spec] and ns.Data.Play.rotation[spec].solo, "rotation " .. spec)
         truthy(ns.Data.StatPriority[spec], "stat priority " .. spec)
     end
     eq(ns.Data.Meta.toc_interface, 16001)
@@ -153,6 +152,46 @@ test("DB.Init keeps saved values and fills defaults", function()
     eq(ch.profiles.A.rotationContext, "solo")
     eq(ch.conjure.water, 20)
     eq(ch.conjure.key, nil, "no key bound by default")
+    ns.DB.Init(ParzellesAddonDB, ParzellesAddonCharDB)
+end)
+
+test("DB migration v1 -> v2 keeps every saved value, fills new keys, leaves learn alone", function()
+    local acc = { schema = 1, minimap = { angle = 90, hide = true }, percentScale = 12, changesRead = { a = true } }
+    local ch = {
+        schema = 1, active = "B", profiles = { A = { spec = "Frost" }, B = { spec = "Arcane" } },
+        reminders = { enabled = false, intellect = false, armor = true },
+        learn = { hints = false, seenSpells = { Frostbolt = true }, readLessons = { l1 = true } },
+        conjure = { enabled = true, water = 35, food = 15, gem = 0, key = "SHIFT-F", point = { "CENTER", "CENTER", 10, 20 } },
+        intellect = { enabled = true, key = "ALT-B", brilliance = false, brillianceMin = 4 },
+        share = { water = 10, food = 5, autoOffer = false, announce = true },
+        mageBar = { point = { "TOP", "TOP", 0, -100 } },
+        window = { tab = "learn" },
+    }
+    acc, ch = ns.DB.Init(acc, ch)
+    eq(ch.schema, 2); eq(acc.schema, 2)
+    eq(acc.minimap.angle, 90); eq(acc.minimap.hide, true); eq(acc.percentScale, 12); eq(acc.changesRead.a, true)
+    eq(ch.active, "B"); eq(ch.profiles.A.spec, "Frost"); eq(ch.profiles.B.spec, "Arcane")
+    eq(ch.reminders.enabled, false); eq(ch.reminders.intellect, false)
+    eq(ch.learn.hints, false); eq(ch.learn.seenSpells.Frostbolt, true); eq(ch.learn.readLessons.l1, true, "learn kept for downgrades")
+    eq(ch.conjure.water, 35); eq(ch.conjure.food, 15); eq(ch.conjure.gem, 0, "targets not rewritten to 200/80")
+    eq(ch.conjure.key, "SHIFT-F"); eq(ch.conjure.point[3], 10)
+    eq(ch.intellect.key, "ALT-B", "buff button keeps the Intellect key"); eq(ch.intellect.brilliance, false); eq(ch.intellect.brillianceMin, 4)
+    eq(ch.share.water, 10); eq(ch.share.food, 5); eq(ch.share.autoOffer, false); eq(ch.share.announce, true)
+    eq(ch.mageBar.point[1], "TOP"); eq(ch.mageBar.locked, true)
+    eq(ch.window.tab, "home", "a saved Learn tab opens Home")
+    -- new keys
+    eq(ch.share.autoFill, true); eq(ch.share.useClassRules, true)
+    eq(ch.share.classRules.PRIEST.water, 60); eq(ch.share.classRules.WARRIOR.water, 0); eq(ch.share.classRules.HUNTER.food, 40)
+    truthy(ch.share.classRules ~= ns.DB.CLASS_RULES and ch.share.classRules.PRIEST ~= ns.DB.CLASS_RULES.PRIEST, "a copy, not the defaults table")
+    eq(ch.buffs.others, true); eq(ch.buffs.warn, 60); eq(ch.buffs.watch.amplify, false); eq(ch.buffs.watch.dampen, false)
+    eq(ch.buffs.watch.iceBarrier, true); eq(ch.buffs.campDing, true); eq(ch.buffs.sound, true)
+    eq(ch.quickBar.enabled, true); eq(ch.quickBar.smartStacks, true); eq(ch.quickBar.show.oil, true)
+    eq(ch.supply.enabled, false)
+    eq(type(acc.classCache), "table")
+    -- running again changes nothing
+    ch.share.classRules.PRIEST.water = 80
+    acc, ch = ns.DB.Init(acc, ch)
+    eq(ch.share.classRules.PRIEST.water, 80, "edited rule kept")
     ns.DB.Init(ParzellesAddonDB, ParzellesAddonCharDB)
 end)
 
@@ -293,7 +332,7 @@ local function fakeState(o)
 end
 
 test("rotation: every step uses a supported condition and a researched spell", function()
-    for spec, ctxs in pairs(ns.Data.Learn.rotation) do
+    for spec, ctxs in pairs(ns.Data.Play.rotation) do
         for ctxName, ctx in pairs(ctxs) do
             truthy(#ctx.priority > 0, spec .. "/" .. ctxName .. " empty")
             for _, step in ipairs(ctx.priority) do
@@ -438,11 +477,138 @@ test("conjure button: secure /cast button, highest rank by name, key binding, co
     forget()
 end)
 
-test("arcane intellect button: next player missing it, skips warriors, brilliance only if known", function()
+test("consumables: categories, best pick, buff food, weapon items", function()
+    local C = ns.Consumables.Classify
+    eq(C({ id = 929, name = "Healing Potion" }), "health")
+    eq(C({ id = 3827, name = "Mana Potion" }), "mana")
+    eq(C({ id = 6948, name = "Hearthstone" }), nil, "never the Hearthstone")
+    eq(C({ name = "Some Draught", classID = 0, lines = { "Some Draught", "Use: Restores 700 to 900 health." } }), "health")
+    eq(C({ name = "Mana Agate", classID = 0, lines = { "Mana Agate", "Conjured Item", "Use: Restores 375 to 425 mana." } }), nil, "gems are the Conjure button's")
+    eq(C({ name = "Dark Healthstone", classID = 0, lines = { "x", "Conjured Item", "Use: Instantly restores 500 to 600 health." } }), nil)
+    eq(C({ name = "Greater Healthstone", classID = 0, lines = { "x", "Conjured Item", "Use: Restores 500 to 600 health." } }), "healthstone")
+    eq(C({ name = "Conjured Water", classID = 0, lines = { "x", "Conjured Item", "Use: Restores 1344 mana over 30 sec." } }), "water")
+    eq(C({ name = "Moist Cornbread", classID = 0, lines = { "x", "Use: Restores 552 health over 21 sec." } }), "food")
+    eq(C({ name = "Spiced Wolf Stew", classID = 0, lines = { "x", "Use: Restores 552 health over 21 sec. ... become well fed and gain 6 Stamina and Spirit for 15 min." } }), "buffFood")
+    eq(C({ name = "Raw Brilliant Smallfish", classID = 0, lines = { "x", "Use: Restores 61 health over 18 sec." } }), nil, "raw fish isn't food here")
+    eq(C({ name = "Chunk of Boar Meat", classID = 7, lines = { "x" } }), nil, "trade goods")
+    eq(C({ name = "Runecloth Bandage Plus", classID = 0, lines = { "x", "Use: Heals 2000 damage over 8 sec." } }), "bandage")
+    eq(C({ name = "Scroll of Agility V", classID = 0, lines = { "x", "Use: Increases Agility." } }), "scroll")
+    eq(C({ name = "Elixir of Wisdom", classID = 0, lines = { "x", "Use: Increases your Intellect by 6 for 1 hour." } }), "elixir")
+    eq(C({ id = 20749, name = "Brilliant Wizard Oil" }), "oil")
+    eq(C({ id = 6533, name = "Aquadynamic Fish Attractor" }), nil, "lures aren't on the Quick Bar")
+    -- Well Fed effects
+    local e = ns.Consumables.ParseWellFed({ "Use: ... become well fed and gain 6 Stamina and Spirit for 15 min." })
+    eq(e.stats.Stamina, 6); eq(e.stats.Spirit, 6)
+    e = ns.Consumables.ParseWellFed({ "Use: ... well fed and gain 10% more experience from killing monsters." })
+    eq(e.xp, 10)
+    e = ns.Consumables.ParseWellFed({ "Use: ... well fed and increases damage and healing done by magical spells and effects by up to 22 for 10 min." })
+    eq(e.stats.spell, 22)
+    -- best pick: strongest, then smallest stack with smart stacks on
+    local list = { { bag = 0, slot = 1, minLevel = 25, count = 5 }, { bag = 0, slot = 2, minLevel = 25, count = 2 }, { bag = 0, slot = 3, minLevel = 45, count = 9 } }
+    eq(ns.Consumables.BestOf(list, 40, true).slot, 2, "level 45 unusable at 40; smallest stack of the rest")
+    eq(ns.Consumables.BestOf(list, 40, false).slot, 1, "smart stacks off: biggest stack")
+    eq(ns.Consumables.BestOf(list, 50, true).slot, 3, "strongest usable")
+    -- buff food choice: favorites, xp, stat order
+    local foods = {
+        { bag = 0, slot = 1, itemID = 1, effect = { stats = { Stamina = 6, Spirit = 6 } } },
+        { bag = 0, slot = 2, itemID = 2, effect = { stats = { spell = 22 } } },
+        { bag = 0, slot = 3, itemID = 3, effect = { stats = {}, xp = 10 } },
+    }
+    local order = ns.Consumables.DefaultStatOrder("Fire")
+    eq(ns.Consumables.BestFood(foods, { order = order }).itemID, 2, "spell damage first for a caster")
+    eq(ns.Consumables.BestFood(foods, { order = order, xpFood = true }).itemID, 3, "leveling: xp food")
+    eq(ns.Consumables.BestFood(foods, { order = order, favorites = { [1] = true } }).itemID, 1, "favorite first")
+    eq(ns.Consumables.BestFood(foods, { order = ns.Consumables.PROFILES.tank }).itemID, 1, "tank: stamina")
+    -- weapon items
+    local W = ns.Consumables.WEAPON_ITEMS
+    local items = { { weapon = W[20746] }, { weapon = W[3241] }, { weapon = W[2871] }, { weapon = W[6533] } }
+    eq(ns.Consumables.BestWeaponItem(items, { subclass = 10 }).weapon, W[20746], "staff: wizard oil over a weightstone")
+    eq(ns.Consumables.BestWeaponItem({ items[2], items[3] }, { subclass = 10 }).weapon, W[3241], "staff: blunt stone, not sharp")
+    eq(ns.Consumables.BestWeaponItem(items, { subclass = 20 }).weapon, W[6533], "fishing pole: lure")
+    eq(ns.Consumables.BestWeaponItem(items, { subclass = 20 }, { lures = false }), nil, "lures off")
+end)
+
+test("quick bar: best item per kind, secure /use bag slot, hidden when off", function()
+    S.level = 30
+    S.itemLines["item:929"] = { "Healing Potion", "Use: Restores 455 to 585 health." }
+    S.itemLines["item:7101"] = { "Spiced Wolf Stew", "Use: Restores 552 health over 21 sec. ... become well fed and gain 6 Stamina and Spirit for 15 min." }
+    S.itemLines["item:7103"] = { "Moist Cornbread", "Use: Restores 552 health over 21 sec." }
+    S.itemLines["item:6948"] = { "Hearthstone", "Use: Returns you to your home." }
+    S.itemInfo[929] = { minLevel = 12, classID = 0 }; S.itemInfo[7101] = { minLevel = 20, classID = 0 }
+    S.itemInfo[7103] = { minLevel = 15, classID = 0 }; S.itemInfo[6948] = { classID = 15 }
+    S.bagSlots = { [0] = { "item:929", "item:7101", "item:7103", "item:6948" } }
+    S.bagStacks = { ["0:1"] = 3, ["0:2"] = 4, ["0:3"] = 10 }
+    ns.Consumables.ClearCache()
+    ns.Consumables.Scan()
+    local list = ns.QuickBar.Refresh()
+    local cats = {}
+    for _, v in ipairs(list) do cats[v.cat] = v.entry end
+    truthy(cats.health and cats.food and cats.buffFood, "health, food and buff food shown")
+    eq(cats.food.itemID, 7103, "the Food button never picks buff food")
+    eq(cats.water, nil, "empty kinds hidden")
+    eq(_G.ParzellesQuickBar_health:GetAttribute("macrotext"), "/use 0 1", "uses that exact stack")
+    eq(_G.ParzellesQuickBar_health:GetAttribute("type"), "macro")
+    truthy(_G.ParzellesQuickBar:IsShown())
+    ns.db.char.quickBar.show.health = false
+    list = ns.QuickBar.Refresh()
+    for _, v in ipairs(list) do truthy(v.cat ~= "health", "hidden kind") end
+    ns.db.char.quickBar.show.health = true
+    ns.db.char.quickBar.keepEmpty = true
+    eq(#ns.QuickBar.Refresh(), #ns.Consumables.CATEGORIES, "keep empty: all kinds")
+    ns.db.char.quickBar.keepEmpty = false
+    S.combat = true
+    ns.db.char.quickBar.vertical = true
+    ns.QuickBar.Refresh() -- deferred
+    S.combat = false
+    M.Fire("PLAYER_REGEN_ENABLED")
+    ns.db.char.quickBar.vertical = false
+    ns.db.char.quickBar.enabled = false
+    ns.QuickBar.Refresh()
+    truthy(not _G.ParzellesQuickBar:IsShown(), "disabled = hidden")
+    ns.db.char.quickBar.enabled = true
+    S.bagSlots, S.bagStacks, S.level = {}, nil, 24
+    ns.Consumables.ClearCache()
+    ns.Consumables.Scan()
+    for _, m in ipairs(M.macros) do error("no macros may be created: " .. m.name) end
+end)
+
+test("supply control and conjure button: explicit water and food", function()
     forget()
-    eq(ns.Intellect.ShouldShow(), false, "hidden until you know Arcane Intellect")
+    local water, food = ns.Conjure.Spells("water")[1].display, ns.Conjure.Spells("food")[1].display
+    know(water); know(food)
+    ns.SupplyControl.Refresh()
+    truthy(not _G.ParzellesSupplyControl:IsShown(), "off by default")
+    ns.db.char.supply.enabled = true
+    ns.SupplyControl.Refresh()
+    truthy(_G.ParzellesSupplyControl:IsShown())
+    eq(_G.ParzellesSupplyWater:GetAttribute("macrotext"), "/cast " .. water)
+    eq(_G.ParzellesSupplyFood:GetAttribute("macrotext"), "/cast " .. food)
+    S.combat = true
+    ns.db.char.supply.enabled = false
+    ns.SupplyControl.Refresh()
+    truthy(_G.ParzellesSupplyControl:IsShown(), "no hiding in combat")
+    S.combat = false
+    M.Fire("PLAYER_REGEN_ENABLED")
+    truthy(not _G.ParzellesSupplyControl:IsShown(), "hidden once combat ends")
+    -- the Conjure button: left = next needed (unchanged), right = water, shift+right = food
+    ns.ConjureButton.Refresh()
+    local b = _G.ParzellesConjureButton
+    eq(b:GetAttribute("macrotext2"), "/cast " .. water)
+    eq(b:GetAttribute("shift-macrotext2"), "/cast " .. food)
+    local nxt = ns.Conjure.Next({ water = 5, food = 0, gem = 0 }, { water = 20, food = 20, gem = 1 }, function(k) return k ~= "gem" and "x" or nil end)
+    eq(nxt.kind, "water", "gem unknown: water first")
+    nxt = ns.Conjure.Next({ water = 20, food = 0, gem = 0 }, { water = 20, food = 20, gem = 1 }, function() return "x" end)
+    eq(nxt.kind, "gem", "gem before food")
+    forget()
+end)
+
+test("buff button: Arcane Intellect on the next player, skips warriors, brilliance only if known", function()
+    forget()
+    ns.Buffs.ClearSkips()
+    ns.db.char.buffs.food, ns.db.char.buffs.weapon = false, false
+    eq(ns.BuffButton.ShouldShow(), false, "hidden until you know a buff")
     know("Arcane Intellect")
-    S.spellNames = { [ns.Intellect.SpellId()] = "Arcane Intellect" }
+    S.spellNames = { [ns.Rotation.SpellId("Arcane Intellect")] = "Arcane Intellect" }
     S.auras["Arcane Intellect"] = true -- you're buffed
     S.target = false
     S.units = {
@@ -450,48 +616,225 @@ test("arcane intellect button: next player missing it, skips warriors, brillianc
         party2 = { guid = "G2", name = "Tilly", player = true, friend = true, range = true, class = "PRIEST", buffs = {} },
         party3 = { guid = "G3", name = "Far", player = true, friend = true, range = false, class = "MAGE", buffs = {} },
     }
-    ns.Intellect.Refresh()
-    local b = _G.ParzellesIntellectButton
+    ns.BuffButton.Refresh()
+    local b = _G.ParzellesBuffButton
     truthy(b, "button exists")
     eq(b:GetAttribute("type"), "macro")
     eq(b:GetAttribute("macrotext"), "/cast [@party2,help,nodead] Arcane Intellect", "warrior skipped, priest next")
     eq(b:GetAttribute("useOnKeyDown"), nil, "acts on release")
-    local shown = ns.MageBar.Shown()
-    truthy(shown.intellect, "on the mage bar")
-    -- everyone buffed / out of range
+    eq(b:GetAttribute("shift-type1"), "stop", "shift-click casts nothing")
+    truthy(ns.MageBar.Shown().buff, "on the mage bar")
+    -- everyone buffed / out of range: hidden when idle (bar locked)
     S.units.party2.buffs["Arcane Intellect"] = true
-    ns.Intellect.Update()
+    ns.BuffButton.Update()
     eq(b:GetAttribute("type"), nil, "nobody to buff -> disarmed")
-    eq(b.reason, "1 player(s) need it but are out of range")
-    -- Brilliance: only when known and 3+ party members need it
+    eq(b.reason, "1 need a buff but are out of range")
+    truthy(not ns.MageBar.Shown().buff, "nothing to do: hidden")
+    ns.MageBar.SetLocked(false)
+    truthy(ns.MageBar.Shown().buff, "bar unlocked: shown for placing")
+    ns.MageBar.SetLocked(true)
+    -- Brilliance: only when known, with Arcane Powder, and 3+ of the party need it
     S.units.party2.buffs = {}
     S.units.party3.range = true
     S.auras["Arcane Intellect"] = nil
-    ns.Intellect.Update()
-    truthy(b:GetAttribute("macrotext"):find("Arcane Intellect", 1, true), "Brilliance not known -> Intellect")
+    ns.BuffButton.Update()
+    eq(b:GetAttribute("macrotext"), "/cast [@player,help,nodead] Arcane Intellect", "me first; Brilliance not known")
     know("Arcane Brilliance")
-    ns.Intellect.Update()
-    eq(b:GetAttribute("macrotext"), "/cast [@player,help,nodead] Arcane Brilliance", "3 need it + known -> Brilliance")
+    ns.BuffButton.Update()
+    truthy(b:GetAttribute("macrotext"):find("Arcane Intellect", 1, true), "no Arcane Powder -> Intellect")
+    S.bags[17020] = 5
+    ns.BuffButton.Update()
+    eq(b:GetAttribute("macrotext"), "/cast [@player,help,nodead] Arcane Brilliance", "3 need it + known + powder -> Brilliance")
     ns.db.char.intellect.brilliance = false
-    ns.Intellect.Update()
+    ns.BuffButton.Update()
     truthy(b:GetAttribute("macrotext"):find("Arcane Intellect", 1, true), "Brilliance turned off")
     ns.db.char.intellect.brilliance = true
-    -- combat: keeps its target
+    S.bags[17020] = nil
+    -- combat: keeps what it had, reads nothing
     S.combat = true
     S.auras["Arcane Intellect"] = true
-    ns.Intellect.Update()
+    eq(ns.Buffs.Queue(), nil, "no aura reads in combat")
+    ns.BuffButton.Update()
     truthy(b:GetAttribute("macrotext"):find("@player", 1, true), "doesn't re-aim in combat")
     S.combat = false
     -- strangers by name
-    eq(ns.Intellect.MacroText("nameplate3", "Zed", true), "/targetexact Zed\n/cast [@target,help,nodead] Arcane Intellect\n/targetlasttarget")
-    -- key
-    ns.Intellect.SetKey("ALT-B")
-    eq(M.overrides["ALT-B"], "ParzellesIntellectButton:LeftButton")
-    ns.Intellect.SetKey(nil)
-    ns.Intellect.Debug()
+    eq(ns.BuffButton.MacroText({ kind = "spell", spell = "Arcane Intellect", cast = "Arcane Intellect", unit = "nameplate3" }, "Zed", true),
+        "/targetexact Zed\n/cast [@target,help,nodead] Arcane Intellect\n/targetlasttarget")
+    -- key (kept where v0.1 saved the Arcane Intellect key)
+    ns.BuffButton.SetKey("ALT-B")
+    eq(M.overrides["ALT-B"], "ParzellesBuffButton:LeftButton")
+    eq(ns.db.char.intellect.key, "ALT-B")
+    ns.BuffButton.SetKey(nil)
+    ns.BuffButton.Debug()
     for _, m in ipairs(M.macros) do error("no macros may be created: " .. m.name) end
     S.units, S.auras, S.target = {}, {}, true
     S.spellNames = nil
+    ns.db.char.buffs.food, ns.db.char.buffs.weapon = true, true
+    forget()
+end)
+
+test("buff queue: me first, armor family, expiring, ranks, PvP, party-only, skip", function()
+    forget()
+    ns.Buffs.ClearSkips()
+    ns.Buffs.ResetWatch()
+    local B = ns.Buffs
+    ns.db.char.buffs.food, ns.db.char.buffs.weapon = false, false
+    know("Arcane Intellect"); know("Frost Armor"); know("Ice Armor"); know("Amplify Magic")
+    S.level = 40
+    S.target = false
+    S.auras = { ["Arcane Intellect"] = true }
+    S.units = {
+        party1 = { guid = "G1", name = "Tilly", player = true, friend = true, range = true, class = "PRIEST", level = 40, buffs = {} },
+    }
+    -- armor missing: mine first, before Tilly
+    local q = B.Queue()
+    eq(q[1].key, "armor"); eq(q[1].spell, "Ice Armor", "auto picks Ice Armor over Frost Armor")
+    eq(q[2].unit, "party1"); eq(q[2].spell, "Arcane Intellect")
+    -- one armor of the family up: no other armor offered
+    S.auras["Frost Armor"] = true
+    q = B.Queue()
+    eq(q[1].unit, "party1", "Frost Armor up counts for the family")
+    -- expiring (under the warning time): rebuff the one that's up
+    S.auras["Frost Armor"] = { expirationTime = 1000 + 30 }
+    q = B.Queue()
+    eq(q[1].key, "armor"); eq(q[1].spell, "Frost Armor"); eq(q[1].state, "expiring")
+    ns.db.char.buffs.warn = 30
+    q = B.Queue()
+    eq(q[1].unit, "party1", "30s left is fine with a 30s warning")
+    ns.db.char.buffs.warn = 60
+    S.auras["Frost Armor"] = true
+    -- armor choice
+    ns.db.char.buffs.armor = "Frost Armor"
+    S.auras["Frost Armor"] = nil
+    eq(B.Queue()[1].spell, "Frost Armor", "your choice wins")
+    ns.db.char.buffs.armor = "auto"
+    S.auras["Ice Armor"] = true
+    -- a scroll's "Intellect" counts as covered
+    S.auras["Arcane Intellect"] = nil
+    S.auras["Intellect"] = true
+    q = B.Queue()
+    for _, e in ipairs(q) do truthy(not (e.self and e.key == "intellect"), "Scroll of Intellect covers you") end
+    S.auras["Intellect"] = nil
+    S.auras["Arcane Intellect"] = true
+    -- rank that lands: a level 12 can't take the level 28+ ranks
+    eq(B.RankFor({ 1, 14, 28, 42, 56 }, 40, 12), 2)
+    eq(B.RankFor({ 1, 14, 28, 42, 56 }, 40, 40), nil, "same level: highest you know (cast by name)")
+    eq(B.RankFor({ 1, 14, 28, 42, 56 }, 40, nil), nil)
+    S.units.party1.level = 12
+    q = B.Queue()
+    eq(q[1].cast, "Arcane Intellect(Rank 2)")
+    truthy(B.Explain(q[1]):find("Rank 2", 1, true), "debug explains the rank")
+    S.units.party1.level = 40
+    -- Warriors/Rogues skipped; PvP-flagged strangers and group skipped unless I'm flagged
+    S.units.party1.pvp = true
+    eq(#B.Queue(), 0, "PvP-flagged and I'm not")
+    S.pvp = true
+    eq(B.Queue()[1].unit, "party1", "both flagged: fine")
+    S.pvp, S.units.party1.pvp = false, nil
+    -- Amplify Magic: off by default; when on, group only
+    eq(ns.db.char.buffs.watch.amplify, false)
+    ns.db.char.buffs.watch.amplify = true
+    S.units.party1.buffs["Arcane Intellect"] = true
+    S.auras["Amplify Magic"] = true
+    S.units.nameplate1 = { guid = "N1", name = "Stranger", player = true, friend = true, range = true, class = "MAGE", buffs = { ["Arcane Intellect"] = true } }
+    q = B.Queue()
+    eq(#q, 1, "Tilly gets Amplify, the stranger doesn't"); eq(q[1].unit, "party1"); eq(q[1].key, "amplify")
+    ns.db.char.buffs.watch.amplify = false
+    S.units.nameplate1.buffs = {}
+    q = B.Queue()
+    eq(q[1].unit, "nameplate1", "strangers still get Intellect")
+    -- buff others off
+    ns.db.char.buffs.others = false
+    eq(#B.Queue(), 0, "only me")
+    ns.db.char.buffs.others = true
+    -- shift-click skips for 2 minutes
+    ns.BuffButton.Refresh()
+    local b = _G.ParzellesBuffButton
+    eq(ns.BuffButton.Current().unit, "nameplate1")
+    S.shift = true
+    b.__scripts.PostClick(b, "LeftButton", false)
+    S.shift = false
+    M.RunTimers()
+    eq(B.Queue()[1], nil, "skipped")
+    S.time = 1000 + 121
+    eq(B.Queue()[1].unit, "nameplate1", "back after 2 minutes")
+    S.time = nil
+    -- sound when my buff drops (out of combat), not at first look
+    M.sounds = {}
+    B.WatchAuras()
+    eq(#M.sounds, 0)
+    S.auras["Ice Armor"] = nil
+    B.WatchAuras()
+    eq(#M.sounds, 1, "dropped buff -> sound")
+    S.auras["Ice Armor"] = true
+    B.WatchAuras()
+    -- Camp Benefits: ding when it lands, not when it was already up
+    M.sounds = {}
+    B.ResetWatch()
+    S.auras["Camp Benefits"] = true
+    B.WatchAuras()
+    eq(#M.sounds, 0, "up at the first look: no ding")
+    S.auras["Camp Benefits"] = nil
+    B.WatchAuras()
+    S.auras["Camp Benefits"] = true
+    M.texts = {}
+    B.WatchAuras()
+    eq(#M.sounds, 1, "landed -> ding")
+    S.combat = true
+    S.auras["Camp Benefits"] = nil
+    B.WatchAuras()
+    S.combat = false
+    S.units, S.auras, S.target, S.level = {}, {}, true, 24
+    ns.Buffs.ClearSkips()
+    ns.db.char.buffs.food, ns.db.char.buffs.weapon = true, true
+    forget()
+end)
+
+test("buff queue: buff food and weapon oil (out of combat, not mounted)", function()
+    forget()
+    ns.Buffs.ClearSkips()
+    S.level = 40
+    S.target = false
+    S.units = {}
+    -- bags: stat food, xp food, wizard oil; a staff in the main hand
+    S.itemLines["item:7101"] = { "Spiced Wolf Stew", "Use: Restores 552 health over 21 sec. Must remain seated while eating. If you spend at least 10 seconds eating you will become well fed and gain 6 Stamina and Spirit for 15 min." }
+    S.itemLines["item:7102"] = { "Hunter's Feast", "Use: Restores 874 health over 27 sec. Must remain seated while eating. If you spend at least 10 seconds eating you will become well fed and gain 10% more experience from killing monsters for 15 min." }
+    S.itemLines["item:20746"] = { "Lesser Wizard Oil", "Use: When applied to a melee weapon it increases spell damage by up to 16 for 30 min." }
+    S.itemInfo[7101] = { minLevel = 20, classID = 0 }
+    S.itemInfo[7102] = { minLevel = 30, classID = 0 }
+    S.itemInfo[20746] = { minLevel = 30, classID = 0 }
+    S.itemInfo[9901] = { classID = 2, subclassID = 10 } -- staff
+    S.equipped[16] = "item:9901"
+    S.bagSlots = { [0] = { "item:7101", "item:7102", "item:20746" } }
+    S.bagStacks = {}
+    ns.Consumables.ClearCache()
+    ns.Consumables.Scan()
+    S.auras = { ["Arcane Intellect"] = true }
+    local q = ns.Buffs.Queue()
+    local sc = ns.Consumables.Last()
+    truthy(q[1], "queue has food: scanned " .. #sc.items .. " items, buffFood " .. #sc.byCat.buffFood .. ", oil " .. #sc.weapon)
+    eq(q[1].key, "food"); eq(q[1].item.itemID, 7102, "leveling: experience food first")
+    eq(q[2].key, "weapon"); eq(q[2].item.itemID, 20746)
+    eq(ns.BuffButton.MacroText(q[1]), "/use 0 2")
+    eq(ns.BuffButton.MacroText(q[2]), "/use 0 3\n/use 16", "oil goes on the main hand")
+    ns.db.char.buffs.xpFood = false
+    eq(ns.Buffs.Queue()[1].item.itemID, 7101, "xp food off: stat food")
+    ns.db.char.buffs.xpFood = true
+    S.mounted = true
+    eq(#ns.Buffs.Queue(), 0, "mounted: no food or oil")
+    S.mounted = false
+    S.auras["Well Fed"] = true
+    S.enchants = { mh = 20 * 60 * 1000 }
+    eq(#ns.Buffs.Queue(), 0, "fed and oiled")
+    S.enchants = { mh = 20 * 1000 }
+    eq(ns.Buffs.Queue()[1].key, "weapon", "oil running out")
+    -- fishing pole: lures
+    S.itemInfo[9901] = { classID = 2, subclassID = 20 }
+    eq(#ns.Buffs.Queue(), 0, "a wizard oil doesn't go on a fishing pole; no lure in bags")
+    S.enchants, S.equipped[16] = nil, nil
+    S.bagSlots, S.bagStacks, S.auras, S.units, S.target, S.level = {}, nil, {}, {}, true, 24
+    ns.Consumables.ClearCache()
+    ns.Consumables.Scan()
     forget()
 end)
 
@@ -544,10 +887,12 @@ test("hand out: plan picks usable ranks and amounts, queue by mana, trade fills,
     -- the trade window opens: it fills itself
     S.units.NPC = S.units.party2
     S.tradeSlots = {}
+    ns.db.char.share.useClassRules = false -- v0.1 flat amounts first
     M.Fire("TRADE_SHOW")
     M.RunTimers(); M.RunTimers()
     truthy(S.tradeSlots[1] and S.tradeSlots[1].count == 20, "20 water split off the stack of 30")
     truthy(S.tradeSlots[2] and S.tradeSlots[2].count == "all", "whole stack of 20 food")
+    ns.db.char.share.useClassRules = true
     M.Fire("TRADE_ACCEPT_UPDATE", 1, 1)
     M.Fire("TRADE_CLOSED")
     truthy(ns.Share.IsServed("G2"), "Tilly marked done after the trade completes")
@@ -582,6 +927,101 @@ test("hand out: plan picks usable ranks and amounts, queue by mana, trade fills,
     for _, m in ipairs(M.macros) do error("no macros may be created: " .. m.name) end
     S.units, S.target, S.tradeSlots = {}, true, {}
     S.bagSlots, S.bagStacks = {}, nil
+    ns.Conjure.ClearCache()
+    forget()
+end)
+
+test("hand out: class rules, partner class by name, auto-fill toggle", function()
+    local A = ns.Share.Amounts
+    local c = { useClassRules = true, classRules = ns.DB.CLASS_RULES, water = 20, food = 20 }
+    local w, f = A("PRIEST", c); eq(w, 60); eq(f, 20)
+    w, f = A("WARRIOR", c); eq(w, 0, "0 = none"); eq(f, 40)
+    w, f = A("HUNTER", c); eq(w, 20); eq(f, 40)
+    w, f = A("MAGE", c); eq(w, 40); eq(f, 20)
+    w, f = A(nil, c, true); eq(w, 20, "unknown class: flat amounts"); eq(f, 20)
+    w, f = A(nil, c, false); eq(w, 0, "unknown class, no mana: no water")
+    c.useClassRules = false
+    w, f = A("PRIEST", c); eq(w, 20, "rules off: flat")
+    w = A("ROGUE", c); eq(w, 0, "rules off: still no water for rogues")
+    -- WoW Forever names
+    truthy(ns.Share.NamesMatch("Tilly Brightwater", "Tilly"))
+    truthy(ns.Share.NamesMatch("Tilly-Realm", "tilly"))
+    truthy(not ns.Share.NamesMatch("Tilly Brightwater", "Tilly Moonfire"))
+    truthy(not ns.Share.NamesMatch("Tilly", "Brann"))
+
+    forget()
+    know(ns.Conjure.Spells("water")[1].display)
+    S.itemLines["item:9001"] = { "Conjured Water", "Conjured Item", "Use: Restores 1344 mana over 30 sec." }
+    S.itemLines["item:9002"] = { "Conjured Bread", "Conjured Item", "Use: Restores 874 health over 27 sec." }
+    S.itemInfo[9001] = { minLevel = 15 }; S.itemInfo[9002] = { minLevel = 15 }
+    S.bagSlots = { [0] = { "item:9001", "item:9001", "item:9001", "item:9002", "item:9002" } }
+    S.bagStacks = { ["0:1"] = 20, ["0:2"] = 20, ["0:3"] = 20, ["0:4"] = 20, ["0:5"] = 20 }
+    ns.Conjure.ClearCache()
+    S.target = false
+    S.units = {
+        party1 = { guid = "G1", name = "Brann", player = true, friend = true, class = "WARRIOR", level = 24 },
+        party2 = { guid = "G2", name = "Tilly Brightwater", player = true, friend = true, class = "PRIEST", level = 24 },
+    }
+    local lines = {}
+    local realPrint = ns.Print
+    ns.Print = function(m) table.insert(lines, tostring(m)) end
+    -- a Priest opens a trade: 60 water + 20 food
+    S.units.NPC = S.units.party2
+    S.tradeSlots = {}
+    M.Fire("TRADE_SHOW"); M.RunTimers(); M.RunTimers(); M.RunTimers(); M.RunTimers()
+    local water, food = 0, 0
+    for i = 1, 6 do
+        local t = S.tradeSlots[i]
+        if t then if t.slot <= 3 then water = water + 20 else food = food + 20 end end
+    end
+    eq(water, 60, "Priest: 60 water"); eq(food, 20, "Priest: 20 food")
+    truthy(lines[#lines]:find("(Priest)", 1, true), "chat names the class")
+    M.Fire("TRADE_CLOSED")
+    -- a Warrior: no water, 40 food
+    S.units.NPC = S.units.party1
+    S.tradeSlots = {}
+    M.Fire("TRADE_SHOW"); M.RunTimers(); M.RunTimers(); M.RunTimers()
+    water, food = 0, 0
+    for i = 1, 6 do
+        local t = S.tradeSlots[i]
+        if t then if t.slot <= 3 then water = water + 20 else food = food + 20 end end
+    end
+    eq(water, 0, "Warrior: no water"); eq(food, 40, "Warrior: 40 food")
+    M.Fire("TRADE_CLOSED")
+    -- the trade unit hides the class: matched by name against the group ("Tilly" = "Tilly Brightwater")
+    S.units.NPC = { guid = "G2", name = "Tilly", player = true, friend = true, level = 24, noClass = true }
+    S.tradeSlots = {}
+    M.Fire("TRADE_SHOW")
+    eq((ns.Share.PartnerClass()), "PRIEST", "class found by first name in the group")
+    M.Fire("TRADE_CLOSED")
+    -- not in the group any more: remembered from before
+    ns.Share.RememberGroup()
+    S.units.party2 = nil
+    eq((ns.Share.PartnerClass()), "PRIEST", "class remembered")
+    -- nobody knows: flat amounts and a chat line
+    S.units.NPC = { guid = "Z", name = "Zed", player = true, friend = true, level = 24, noClass = true }
+    lines = {}
+    S.tradeSlots = {}
+    ns.db.char.share.autoOfferAnyone = true
+    M.Fire("TRADE_SHOW"); M.RunTimers(); M.RunTimers()
+    ns.db.char.share.autoOfferAnyone = false
+    truthy(lines[1] and lines[1]:find("Couldn't tell Zed's class", 1, true), "unknown class said once")
+    truthy(S.tradeSlots[1] and S.tradeSlots[1].count == "all", "flat 20 water")
+    M.Fire("TRADE_CLOSED")
+    -- auto-fill off: a group member's trade isn't filled; the trade-window button still works
+    ns.db.char.share.autoFill = false
+    S.units.NPC = S.units.party1
+    S.tradeSlots = {}
+    M.Fire("TRADE_SHOW"); M.RunTimers()
+    eq(S.tradeSlots[1], nil, "auto-fill off")
+    ns.Share.Fill(true); M.RunTimers(); M.RunTimers()
+    truthy(S.tradeSlots[1], "your click fills it")
+    M.Fire("TRADE_CLOSED")
+    ns.db.char.share.autoFill = true
+    ns.Print = realPrint
+    S.units, S.target, S.tradeSlots = {}, true, {}
+    S.bagSlots, S.bagStacks = {}, nil
+    ns.db.global.classCache = {}
     ns.Conjure.ClearCache()
     forget()
 end)
@@ -682,15 +1122,34 @@ test("changes: research baseline unread, mark read", function()
     eq(ns.Changes.UnreadCount(), 0)
 end)
 
-test("learn: lessons unlock by level, hints after first scan", function()
-    local unlocked, upcoming = ns.Learn.Lessons(24, "Frost")
-    truthy(#unlocked > 0 and #upcoming > 0)
-    forget()
-    ns.db.char.learn.seenSpells = { Fireball = true }
-    know("Frostbolt")
-    ns.Learn.ScanSpells(false)
-    truthy(ns.db.char.learn.seenSpells.Frostbolt, "marks new spell seen")
-    forget()
+test("learn the mage is gone: no tab, no slash, no toasts, no shipped lessons", function()
+    eq(ns.Learn, nil, "no Learn module")
+    eq(ns.Data.Learn, nil, "no Data/Learn.lua")
+    eq(ns.Panels.learn, nil, "no Learn panel")
+    for _, group in ipairs(ns.UI.NAV) do
+        for _, key in ipairs(group.keys) do truthy(key ~= "learn", "no Learn in the sidebar") end
+        truthy(group.title ~= "Learn", "no Learn group")
+    end
+    for line in io.lines("ParzellesAddon.toc") do
+        truthy(not line:find("Learn", 1, true), "toc still loads: " .. line)
+    end
+    local printed = {}
+    local realPrint = ns.Print
+    ns.Print = function(m) table.insert(printed, tostring(m)) end
+    SlashCmdList.PARZELLESADDON("learn")
+    ns.Print = realPrint
+    truthy(printed[1] and printed[1]:find("talents|news|settings]", 1, true) and not printed[1]:find("learn", 1, true),
+        "learn is no longer a command: help shows instead")
+    -- a level-up shows no "New lesson" toast
+    M.texts = {}
+    M.Fire("PLAYER_LEVEL_UP", 24)
+    M.RunTimers()
+    truthy(not textHas("New lesson"), "no lesson toast")
+    -- search jumps to the Trainer for spells
+    local hit = ns.UI.Search("frostbolt")[1]
+    truthy(hit and hit.kind == "Spell")
+    hit.open()
+    eq(ns.db.char.window.tab, "leveling")
 end)
 
 test("reminders", function()
@@ -701,9 +1160,19 @@ test("reminders", function()
     local miss = ns.Reminders.Missing()
     local labels = {}
     for _, r in ipairs(miss) do labels[r.label] = true end
-    truthy(labels["Arcane Intellect"], "AI missing")
+    truthy(not labels["Arcane Intellect"], "AI is the buff button's job: no second pop-up")
     truthy(labels["Wand equipped"], "wand missing")
     truthy(not labels["Armor spell"], "armor up")
+    ns.db.char.intellect.enabled = false
+    labels = {}
+    for _, r in ipairs(ns.Reminders.Missing()) do labels[r.label] = true end
+    truthy(labels["Arcane Intellect"], "buff button off: the reminder takes over")
+    ns.db.char.intellect.enabled = true
+    ns.db.char.buffs.watch.intellect = false
+    labels = {}
+    for _, r in ipairs(ns.Reminders.Missing()) do labels[r.label] = true end
+    truthy(labels["Arcane Intellect"], "not watched on the button: reminder")
+    ns.db.char.buffs.watch.intellect = true
     S.auras = {}
     forget()
 end)
@@ -718,7 +1187,7 @@ test("every panel and sub-tab renders for every spec (level 24 and level 8)", fu
         end
     end
     S.level = 24
-    eq(#ns.PanelOrder, 8, "8 screens")
+    eq(#ns.PanelOrder, 7, "7 screens (the Learn tab is gone)")
     for _, old in ipairs({ "overview", "training", "quests", "mounts", "reminders", "sources", "options", "changes", "portals", "cc", "mana", "conjure" }) do
         ns.UI.Open(old)
     end
@@ -735,7 +1204,9 @@ test("no Priest or Andric text anywhere in the window", function()
                 M.texts = {}
                 ns.UI.Open(key, sub)
                 for _, t in ipairs(M.texts) do
-                    if t:find("Andric", 1, true) or t:find("Priest", 1, true) then bad[#bad + 1] = key .. "/" .. sub .. ": " .. t end
+                    -- The hand-out class table and its reset tip name the Priest class on purpose.
+                    local classRow = t == "Priest" or t:find("^Priest 60/20;")
+                    if t:find("Andric", 1, true) or (t:find("Priest", 1, true) and not classRow) then bad[#bad + 1] = key .. "/" .. sub .. ": " .. t end
                 end
             end
         end

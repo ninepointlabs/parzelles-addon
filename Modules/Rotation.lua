@@ -1,4 +1,4 @@
--- Rotation helper: priority lists per spec/context from content/learn.json and a
+-- Rotation helper: priority lists per spec/context from content/play.json and a
 -- next-spell suggestion. Advice only: nothing here casts, targets or presses
 -- anything (Blizzard forbids automation; we only read state).
 local _, ns = ...
@@ -65,8 +65,8 @@ function Rotation.IsKnownName(name)
 end
 
 function Rotation.Context(spec, context)
-    local learn = ns.Data.Learn
-    local bySpec = learn and learn.rotation and learn.rotation[spec]
+    local play = ns.Data.Play
+    local bySpec = play and play.rotation and play.rotation[spec]
     return bySpec and bySpec[context]
 end
 

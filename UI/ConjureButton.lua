@@ -1,6 +1,7 @@
 -- Conjure button: shows your conjured stock (water / food / mana gem) and each
 -- press casts the highest known rank of whatever is most needed: the mana gem
 -- if you have none, then water below your target, then food.
+-- Right-click always conjures water, Shift+right-click always conjures food.
 --
 -- Rules this follows (lessons from Andric's Addon on Forever):
 --   * A secure action button (SecureActionButtonTemplate) does the cast; every
@@ -52,6 +53,12 @@ function CB.Update()
     end
     local pick, reason = ns.Conjure.Next(counts, targets)
     current = pick
+    -- Explicit actions on the right button (out of combat only, like everything secure).
+    local water, food = ns.Conjure.KnownSpell("water"), ns.Conjure.KnownSpell("food")
+    btn:SetAttribute("type2", water and "macro" or nil)
+    btn:SetAttribute("macrotext2", water and ns.MageBar.CastText(water) or nil)
+    btn:SetAttribute("shift-type2", food and "macro" or nil)
+    btn:SetAttribute("shift-macrotext2", food and ns.MageBar.CastText(food) or nil)
     if pick then
         btn:SetAttribute("type", "macro")
         btn:SetAttribute("macrotext", ns.MageBar.CastText(pick.spell))
@@ -98,6 +105,7 @@ function CB.Build()
         if not current then GameTooltip:AddLine("Nothing to conjure: " .. (s.reason or "?"), 0.7, 0.7, 0.7, true) end
         GameTooltip:AddLine("Click or press " .. (CB.Key() or "your key (Settings > Mage buttons)") .. ": one cast per press, highest rank you know.", 0.6, 0.6, 0.6, true)
         GameTooltip:AddLine("Order: mana gem if you have none, then water, then food. Targets in Settings.", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine("Right-click: Conjure Water · Shift+right-click: Conjure Food.", 0.6, 0.6, 0.6, true)
         if InCombatLockdown() then GameTooltip:AddLine("Out of combat only.", 1, 0.5, 0.3, true) end
         GameTooltip:Show()
     end)

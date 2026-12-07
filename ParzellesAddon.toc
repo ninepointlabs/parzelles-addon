@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Parzelle's Addon
-## Notes: The do-everything Mage companion for WoW Forever: spec-aware rotation help, conjure, Arcane Intellect and food & water hand-out buttons, portals, crowd control, talents, gear upgrade tips, leveling, class quests, reminders and a full Learn the Mage mode.
+## Notes: The do-everything Mage companion for WoW Forever: spec-aware rotation help, a mage bar (conjure, buff-next for all your Mage buffs, food & water hand-out with per-class trade fill), a consumables Quick Bar, portals, crowd control, talents, gear upgrade tips, leveling, class quests and reminders.
 ## Author: Nine Point Labs
 ## Version: @project-version@
 ## X-Website: https://github.com/ninepointlabs/parzelles-addon
@@ -20,7 +20,7 @@ Data\World.lua
 Data\Notes.lua
 Data\Talents.lua
 Data\ItemSources.lua
-Data\Learn.lua
+Data\Play.lua
 Data\Changes.lua
 Core\Spec.lua
 Core\DB.lua
@@ -32,19 +32,19 @@ Modules\Progress.lua
 Modules\Travel.lua
 Modules\Conjure.lua
 Modules\Share.lua
+Modules\Consumables.lua
+Modules\Buffs.lua
 Modules\Reminders.lua
 Modules\Rotation.lua
 Modules\CC.lua
 Modules\Summary.lua
 Modules\Changes.lua
-Modules\Learn.lua
 Modules\Tooltip.lua
 Modules\Map.lua
 UI\Widgets.lua
 UI\Main.lua
 UI\Panels\Home.lua
 UI\Panels\Rotation.lua
-UI\Panels\Learn.lua
 UI\Panels\Leveling.lua
 UI\Panels\Talents.lua
 UI\Panels\Gear.lua
@@ -60,7 +60,9 @@ UI\Hud.lua
 UI\Bags.lua
 UI\MageBar.lua
 UI\ConjureButton.lua
-UI\IntellectButton.lua
+UI\BuffButton.lua
 UI\ShareButton.lua
+UI\SupplyControl.lua
+UI\QuickBar.lua
 UI\Minimap.lua
 Core\Boot.lua

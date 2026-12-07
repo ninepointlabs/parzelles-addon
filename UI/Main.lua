@@ -17,7 +17,6 @@ UI.NAV = {
     { title = nil, keys = { "home" } },
     { title = "Play", keys = { "rotation", "gear" } },
     { title = "Progress", keys = { "leveling", "talents" } },
-    { title = "Learn", keys = { "learn" } },
     { title = "More", keys = { "news", "settings" } },
 }
 
@@ -28,7 +27,8 @@ UI.ALIASES = {
     reminders = { "settings", "Reminders" }, options = { "settings" }, config = { "settings" }, trainer = { "leveling", "Trainer" }, riding = { "leveling", "Riding & gold" },
     sources = { "settings", "About the data" }, about = { "settings", "About" }, changes = { "news" },
     portals = { "leveling", "Portals & teleports" }, cc = { "rotation", "Crowd control" }, mana = { "rotation", "Mana" },
-    conjure = { "settings", "Mage buttons" }, buff = { "settings", "Mage buttons" }, share = { "settings", "Mage buttons" },
+    conjure = { "settings", "Mage buttons" }, buff = { "settings", "Mage buttons" }, share = { "settings", "Supplies" },
+    supplies = { "settings", "Supplies" }, quickbar = { "settings", "Supplies" },
 }
 
 local W, H, SIDE, HEAD = 980, 660, 210, 56
@@ -149,7 +149,7 @@ local function searchIndex()
     local faction = UnitFactionGroup and UnitFactionGroup("player")
     for _, s in ipairs(ns.Data.Spells) do
         if not (s.faction and faction and s.faction ~= faction) and s.category ~= "teleport" and s.category ~= "portal" then
-            add("Spell", s.display, function() UI.Select("learn", "Spells") end)
+            add("Spell", s.display, function() UI.Select("leveling", "Trainer") end)
         end
     end
     for _, p in ipairs(ns.Travel.All()) do
@@ -285,7 +285,7 @@ local function BuildPicker(parent)
     sub:SetPoint("TOP", title, "BOTTOM", 0, -8)
     sub:SetWidth(560)
     sub:SetJustifyH("CENTER")
-    sub:SetText("Rotation, gear tips, reminders and lessons all follow this choice. Change it any time from the spec pill at the top.")
+    sub:SetText("Rotation, gear tips and reminders all follow this choice. Change it any time from the spec pill at the top.")
     f.sub = sub
     f.cards = {}
     local cardW, gap = 200, 18
@@ -331,7 +331,7 @@ local function BuildPicker(parent)
         if level < 10 then
             f.sub:SetText(("You're level %d: talents start at 10, so nothing is locked in yet. Pick the spec you plan to level as; everything follows it and you can change it any time. For leveling the research recommends %s (safest), and Arcane works on its own in Forever."):format(level, ns.RECOMMENDED_LEVELING_SPEC))
         else
-            f.sub:SetText("Rotation, gear tips, reminders and lessons all follow this choice. Change it any time from the spec pill at the top.")
+            f.sub:SetText("Rotation, gear tips and reminders all follow this choice. Change it any time from the spec pill at the top.")
         end
         for key, c in pairs(f.cards) do
             local s = ns.Specs[key]

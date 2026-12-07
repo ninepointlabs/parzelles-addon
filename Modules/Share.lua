@@ -15,6 +15,14 @@
 --   * SendChatMessage is restricted: the optional party / whisper line is only
 --     sent from your click, and is off by default.
 --   * Trade range is about 11 yards (CheckInteractDistance index 2).
+--
+-- Class rules (v0.2.0): each class gets its own water / food amounts (a Priest
+-- 60 water, a Warrior none, ...; Settings > Supplies). The trade partner's class
+-- comes from the trade unit, or else by matching their name against your
+-- target, mouseover, focus, group, guild, friends and the classes the addon has
+-- seen before (WoW Forever names can be "First Last" while some APIs give only
+-- the first word). Unknown class: the flat amounts, and no water for classes
+-- without mana.
 local _, ns = ...
 
 local Share = {}
@@ -68,6 +76,41 @@ function Share.Plan(stacks, opts)
         end
     end
     return items, totals, short
+end
+
+-- Class label for chat and settings.
+Share.CLASS_LABELS = { PRIEST = "Priest", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid", PALADIN = "Paladin",
+    SHAMAN = "Shaman", HUNTER = "Hunter", WARRIOR = "Warrior", ROGUE = "Rogue" }
+Share.CLASS_ORDER = { "PRIEST", "MAGE", "WARLOCK", "DRUID", "PALADIN", "SHAMAN", "HUNTER", "WARRIOR", "ROGUE" }
+
+-- How much water and food to offer. class = class token or nil (unknown).
+-- c = the share settings. Returns water, food, fromRule.
+function Share.Amounts(class, c, manaUser)
+    local rule = c.useClassRules and class and c.classRules and c.classRules[class]
+    if rule then return rule.water or 0, rule.food or 0, true end
+    local water = c.water or 0
+    if manaUser == false or (class and ns.Auras.NO_MANA[class]) then water = 0 end
+    return water, c.food or 0, false
+end
+
+-- Name matching for WoW Forever: "Tilly Brightwater", "Tilly", "Tilly-Realm"
+-- all match each other. Returns a list of keys to compare.
+function Share.NameKeys(name)
+    if type(name) ~= "string" or name == "" then return {} end
+    local n = name:gsub("%-.*$", ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    local first = n:match("^(%S+)")
+    local keys = { n }
+    if first and first ~= n then table.insert(keys, first) end
+    return keys
+end
+
+function Share.NamesMatch(a, b)
+    local ka, kb = Share.NameKeys(a), Share.NameKeys(b)
+    if not ka[1] or not kb[1] then return false end
+    if ka[1] == kb[1] then return true end
+    -- First word against a one-word name ("Tilly" vs "Tilly Brightwater").
+    local fa, fb = ka[2] or ka[1], kb[2] or kb[1]
+    return (not ka[2] or not kb[2]) and fa == fb
 end
 
 -- Order the group for handing out: not yet served first, then mana users by
@@ -250,6 +293,84 @@ end
 
 function Share.IsTrading() return trade ~= nil end
 
+-- ---------------------------------------------------------------------------
+-- Who's the trade partner's class?
+
+local function token(class)
+    if type(class) ~= "string" or ns.Auras.IsSecret(class) or class == "" then return nil end
+    if Share.CLASS_LABELS[class] then return class end
+    -- A localized name ("Priest") -> token.
+    for tok, lbl in pairs(Share.CLASS_LABELS) do if lbl:lower() == class:lower() then return tok end end
+    local loc = rawget(_G, "LOCALIZED_CLASS_NAMES_MALE")
+    for tok, lbl in pairs(loc or {}) do if lbl == class then return tok end end
+    return nil
+end
+
+local function cache() return ns.db.global.classCache end
+
+-- Remember a unit's class by name (group, target, ...), for later trades.
+function Share.Remember(unit)
+    if not UnitExists(unit) or not UnitIsPlayer(unit) then return end
+    local ok, _, class = pcall(UnitClass, unit)
+    local name = UnitName(unit)
+    class = ok and token(class)
+    if class and type(name) == "string" and not ns.Auras.IsSecret(name) then cache()[name] = class end
+end
+
+function Share.RememberGroup()
+    for _, u in ipairs(groupUnits()) do Share.Remember(u) end
+    Share.Remember("target")
+end
+
+-- Find a class for a name. Returns class token and where it came from.
+function Share.ClassForName(name)
+    if not name then return nil end
+    local units = { "target", "mouseover", "focus" }
+    for _, u in ipairs(groupUnits()) do table.insert(units, u) end
+    for _, u in ipairs(units) do
+        if UnitExists(u) and UnitIsPlayer(u) then
+            local n = UnitName(u)
+            if Share.NamesMatch(n, name) then
+                local ok, _, class = pcall(UnitClass, u)
+                local t = ok and token(class)
+                if t then return t, u end
+            end
+        end
+    end
+    local numGuild = rawget(_G, "GetNumGuildMembers") and safe(GetNumGuildMembers) or 0
+    for i = 1, (numGuild or 0) do
+        local ok, n, _, _, _, _, _, _, _, _, _, classFile = pcall(GetGuildRosterInfo, i)
+        if ok and Share.NamesMatch(n, name) and token(classFile) then return token(classFile), "guild" end
+    end
+    local fl = rawget(_G, "C_FriendList")
+    if fl and fl.GetNumFriends then
+        for i = 1, (safe(fl.GetNumFriends) or 0) do
+            local info = safe(fl.GetFriendInfoByIndex, i)
+            if info and Share.NamesMatch(info.name, name) and token(info.className) then return token(info.className), "friends" end
+        end
+    end
+    for n, class in pairs(cache()) do
+        if Share.NamesMatch(n, name) then return class, "remembered" end
+    end
+    return nil
+end
+
+-- The partner's class: from the trade unit, else by name.
+function Share.PartnerClass()
+    local ok, _, class = pcall(UnitClass, "NPC")
+    local t = ok and token(class)
+    local name = UnitName("NPC")
+    if (not name or ns.Auras.IsSecret(name)) and rawget(_G, "TradeFrameRecipientNameText") then
+        name = safe(TradeFrameRecipientNameText.GetText, TradeFrameRecipientNameText)
+    end
+    if t then
+        if name then cache()[name] = t end
+        return t, "trade", name
+    end
+    local found, from = Share.ClassForName(name)
+    return found, from, name
+end
+
 -- Put the planned stacks into the trade window. fromClick = the player pressed
 -- the trade-window button (always fills, even if auto-offer is off).
 function Share.Fill(fromClick)
@@ -259,8 +380,22 @@ function Share.Fill(fromClick)
     local free = freeTradeSlots()
     local level = UnitLevel("NPC")
     if type(level) ~= "number" or level <= 0 or ns.Auras.IsSecret(level) then level = nil end
-    local manaUser = ns.Auras.UsesMana("NPC")
-    local items, totals, short = Share.Plan(Share.Stacks(), { level = level, water = c.water, food = c.food, manaUser = manaUser, slots = #free })
+    local class, _, pname = Share.PartnerClass()
+    if pname and (not trade.name or trade.name == "?") then trade.name = pname end
+    local manaUser = class and not ns.Auras.NO_MANA[class] or (not class and ns.Auras.UsesMana("NPC"))
+    local water, food, fromRule = Share.Amounts(class, c, manaUser)
+    trade.class = class
+    if not class then
+        ns.Print(("Couldn't tell %s's class: offering your usual %d water / %d food%s."):format(trade.name or "?", water, food,
+            (c.water or 0) > water and " (no water: they may not use mana)" or ""))
+    end
+    if water + food == 0 then
+        trade.filled = true
+        ns.Print(("Nothing to add for %s: your %s rule is 0 water and 0 food."):format(trade.name or "?", Share.CLASS_LABELS[class] or "class"))
+        return false, "rule is zero"
+    end
+    local stacks = Share.Stacks()
+    local items, totals, short = Share.Plan(stacks, { level = level, water = water, food = food, manaUser = true, slots = #free })
     trade.filled = true
     if #items == 0 then
         local why = (#free == 0) and "the trade window is full" or
@@ -289,8 +424,15 @@ function Share.Fill(fromClick)
     local parts = {}
     if totals.water > 0 then table.insert(parts, totals.water .. " water") end
     if totals.food > 0 then table.insert(parts, totals.food .. " food") end
-    local note = (manaUser == false and (c.water or 0) > 0) and " (no water: they don't use mana)" or ""
-    ns.Print(("Offered %s to %s%s. Press Trade to finish."):format(table.concat(parts, " + "), trade.name or "?", note))
+    local who = (trade.name or "?") .. (class and (" (" .. Share.CLASS_LABELS[class] .. ")") or "")
+    local note = (class and fromRule and water == 0 and (c.water or 0) > 0) and " (no water for this class)" or ""
+    ns.Print(("Offered %s to %s%s. Press Trade to finish."):format(table.concat(parts, " + "), who, note))
+    local missing = {}
+    if totals.water < water then table.insert(missing, ("%d of %d water"):format(totals.water, water)) end
+    if totals.food < food then table.insert(missing, ("%d of %d food"):format(totals.food, food)) end
+    if #missing > 0 then
+        ns.Print("Not enough stock (or trade slots): only " .. table.concat(missing, " and ") .. ". The Conjure button makes more.")
+    end
     return true, totals
 end
 
@@ -310,7 +452,7 @@ function Share.OnTradeShow()
     local c = cfg()
     ns.Fire("SHARE_TRADE_SHOWN")
     if not c.enabled then return end
-    if asked or (c.autoOffer and (c.autoOfferAnyone or isGroupMember(guid))) then
+    if asked or (c.autoFill and c.autoOffer and (c.autoOfferAnyone or isGroupMember(guid))) then
         C_Timer.After(0.2, function() Share.Fill(false) end)
     end
 end

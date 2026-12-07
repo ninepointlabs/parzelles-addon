@@ -135,7 +135,7 @@ G.C_Item = {
         id = tonumber(tostring(id):match("item:(%d+)")) or id
         local info = S.itemInfo[id]
         if not info then return nil end
-        return "Item", "item:" .. id, 2, 20, info.minLevel or 1
+        return info.name or "Item", "item:" .. id, 2, info.itemLevel or 20, info.minLevel or 1
     end,
     GetItemIconByID = function() return 134400 end,
     GetItemNameByID = function(id) return "Item " .. id end,
@@ -170,7 +170,12 @@ G.C_TooltipInfo = {
 }
 G.UnitLevel = function(u) if u and u ~= "player" and S.units[u] and S.units[u].level then return S.units[u].level end return S.level end
 G.UnitRace = function() return S.race, S.race end
-G.UnitClass = function(u) local x = u and u ~= "player" and S.units[u] if x and x.class then return x.class, x.class end return "Mage", S.class end
+G.UnitClass = function(u)
+    local x = u and u ~= "player" and S.units[u]
+    if x and x.noClass then return nil end
+    if x and x.class then return x.class, x.class end
+    return "Mage", S.class
+end
 G.UnitFactionGroup = function() return S.faction, S.faction end
 G.UnitExists = function(u) return u == "player" or (u == "target" and S.target) or (S.units[u] ~= nil) end
 G.UnitCanAttack = function() return true end
@@ -203,7 +208,8 @@ G.C_Container = {
     GetContainerItemInfo = function(bag, slot)
         local link = S.bagSlots[bag] and S.bagSlots[bag][slot]
         local id = link and tonumber(tostring(link):match("item:(%d+)"))
-        return link and { hyperlink = link, stackCount = (S.bagStacks and S.bagStacks[link]) or 1, itemID = id } or nil
+        local count = (S.bagStacks and (S.bagStacks[bag .. ":" .. slot] or S.bagStacks[link])) or 1
+        return link and { hyperlink = link, stackCount = count, itemID = id } or nil
     end,
 }
 G.NUM_BAG_SLOTS = 4
@@ -290,6 +296,16 @@ G.ClearCursor = function() M.cursor = nil end
 G.C_Container.PickupContainerItem = function(bag, slot) M.cursor = { bag = bag, slot = slot, count = "all" } end
 G.C_Container.SplitContainerItem = function(bag, slot, n) M.cursor = { bag = bag, slot = slot, count = n } end
 G.C_ChatInfo = { SendChatMessage = function(msg, chatType, _, target) table.insert(M.chat, { msg = msg, chatType = chatType, target = target }) end }
+-- Buffs: PvP flags, mounts, weapon enchants, sounds.
+M.sounds = {}
+G.UnitIsPVP = function(u) if u == "player" then return S.pvp or false end return U(u) and U(u).pvp or false end
+G.IsMounted = function() return S.mounted or false end
+G.GetWeaponEnchantInfo = function()
+    local e = S.enchants or {}
+    return e.mh ~= nil, e.mh, 0, 0, e.oh ~= nil, e.oh, 0, 0
+end
+G.PlaySound = function(kit) table.insert(M.sounds, kit) end
+G.SOUNDKIT = { RAID_WARNING = 8959, READY_CHECK = 8960 }
 G.C_SpecializationInfo = { GetActiveSpecGroup = function() return S.specGroup or 1 end }
 G.GetNumSpecGroups = function() return S.numSpecGroups or 1 end
 

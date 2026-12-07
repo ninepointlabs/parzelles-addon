@@ -1,6 +1,10 @@
 -- Out-of-combat reminders: Arcane Intellect, armor, Ice Barrier (Frost),
 -- conjured stock, reagents, wand. Dampen/Amplify Magic is shown as a
 -- situational tip, never as "missing".
+--
+-- One source of truth: while the buff button (UI/BuffButton.lua) is on and
+-- watching a buff, that buff isn't also nagged here. Settings > Reminders still
+-- lists it, marked "On the buff button".
 local _, ns = ...
 
 local Reminders = {}
@@ -113,11 +117,21 @@ function Reminders.Consumables(level)
     return out
 end
 
-function Reminders.Missing()
+-- Reminder ids the buff button handles (same buff, one place).
+Reminders.ON_BUFF_BAR = { intellect = "intellect", armor = "armor", iceBarrier = "iceBarrier" }
+function Reminders.OnBuffBar(id)
+    local key = Reminders.ON_BUFF_BAR[id]
+    local ch = ns.db.char
+    return key ~= nil and ch.intellect.enabled and ch.buffs.watch[key] and true or false
+end
+
+-- What's missing. The pop-up leaves out what the buff button handles; Home
+-- (a status list, not a pop-up) passes includeBuffBar to show it all.
+function Reminders.Missing(includeBuffBar)
     if not ns.db.char.reminders.enabled or InCombatLockdown() then return {} end
     local miss = {}
     for _, r in ipairs(Reminders.Evaluate()) do
-        if not r.ok then table.insert(miss, r) end
+        if not r.ok and (includeBuffBar or not Reminders.OnBuffBar(r.id)) then table.insert(miss, r) end
     end
     return miss
 end

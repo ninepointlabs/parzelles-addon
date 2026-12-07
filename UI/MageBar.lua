@@ -1,6 +1,7 @@
--- The mage utility bar: one small draggable strip that holds the Conjure
--- button, the Arcane Intellect buff button and the Hand out (food & water)
--- button side by side.
+-- The mage utility bar: one small strip that holds the Conjure button, the
+-- buff button and the Hand out (food & water) button side by side. Locked by
+-- default; "Move bar" (Settings > Mage buttons, or /parzelle bar move) shows the
+-- drag strip until you press Done (/parzelle bar done).
 --
 -- Each button lives in a "cell" (a plain frame under the bar). Cells holding
 -- secure buttons can only be shown, hidden or moved out of combat (Blizzard
@@ -33,7 +34,7 @@ function Bar.Holder()
     UI.Backdrop(holder.handle, { 0.2, 0.2, 0.25, 0.8 }, { 0, 0, 0, 0 })
     holder.handle:EnableMouse(true)
     holder.handle:RegisterForDrag("LeftButton")
-    holder.handle:SetScript("OnDragStart", function() if not InCombatLockdown() then holder:StartMoving() end end)
+    holder.handle:SetScript("OnDragStart", function() if not InCombatLockdown() and not ns.db.char.mageBar.locked then holder:StartMoving() end end)
     holder.handle:SetScript("OnDragStop", function()
         holder:StopMovingOrSizing()
         local point, _, rel, x, y = holder:GetPoint()
@@ -42,7 +43,7 @@ function Bar.Holder()
     holder.handle:SetScript("OnEnter", function(s)
         GameTooltip:SetOwner(s, "ANCHOR_TOP")
         GameTooltip:SetText("Mage buttons", 1, 1, 1)
-        GameTooltip:AddLine("Drag to move (out of combat). Settings > Mage buttons.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("Drag to move (out of combat). /parzelle bar done locks it again.", 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     holder.handle:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -57,6 +58,17 @@ function Bar.Place()
     -- v0.1.0 saved the Conjure button's own position; the bar takes it over.
     local p = ns.db.char.mageBar.point or ns.db.char.conjure.point
     if p then holder:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else holder:SetPoint("CENTER", UIParent, "CENTER", -160, -190) end
+end
+
+function Bar.IsLocked() return ns.db.char.mageBar.locked ~= false end
+
+-- Unlock (show the drag strip and every button, even idle ones) or lock again.
+function Bar.SetLocked(locked)
+    if InCombatLockdown() then ns.Print("Can't move the mage bar in combat.") return false end
+    ns.db.char.mageBar.locked = locked and true or false
+    Bar.Holder()
+    ns.RefreshMageBar()
+    return true
 end
 
 function Bar.ResetPosition()
@@ -92,6 +104,7 @@ function Bar.Layout()
     end
     holder:SetWidth(math.max(1, #list) * Bar.CELL_W)
     holder:SetShown(#list > 0)
+    holder.handle:SetShown(not Bar.IsLocked())
     return true
 end
 

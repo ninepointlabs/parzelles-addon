@@ -4,11 +4,17 @@ local ADDON, ns = ...
 local f = CreateFrame("Frame")
 ns.EventFrame = f
 
--- Conjure, Arcane Intellect and Hand out buttons (out of combat only).
+-- Conjure, buff and Hand out buttons (out of combat only).
 function ns.RefreshMageBar()
     pcall(ns.ConjureButton.Refresh)
-    pcall(ns.Intellect.Refresh)
+    pcall(ns.BuffButton.Refresh)
     pcall(ns.ShareButton.Refresh)
+end
+
+-- Supply control and Quick Bar (out of combat; they defer themselves in combat).
+function ns.RefreshSupplies()
+    pcall(ns.SupplyControl.Refresh)
+    pcall(ns.QuickBar.Refresh)
 end
 
 local function OnLogin()
@@ -25,7 +31,10 @@ local function OnLogin()
     ns.UI.RegisterSettings()
     ns.Tooltip.Install() -- gear tips follow the active profile's spec
     pcall(ns.Bags.Install)
+    pcall(ns.Consumables.Scan)
     ns.RefreshMageBar()
+    ns.RefreshSupplies()
+    pcall(ns.Share.RememberGroup)
     ns.DualSpec.Register(f)
 
     for _, ev in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_AURA",
@@ -43,8 +52,8 @@ local function OnLogin()
     if not ns.isMage then
         ns.Print("You're not a Mage; the window still works for reading. Tooltip tips use the active profile's spec.")
     end
-    ns.Learn.ScanSpells(true)
     ns.db.char.lastLevel = UnitLevel("player")
+    C_Timer.After(2, function() pcall(ns.Buffs.WatchAuras) end) -- first look: no sound or ding for what's already up
 
     if ns.isMage and not ns.DB.HasChosenSpec() then
         C_Timer.After(3, function()
@@ -135,10 +144,8 @@ f:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LEVEL_UP" then
         local level = ...
         ns.Training.OnLevelUp(level)
-        for _, l in ipairs(ns.Learn.NewLessonsAt(level, ns.DB.ActiveSpec())) do
-            ns.Hud.Toast("New lesson: " .. l.title, "Open Learn the Mage (/parzelle learn).", "Interface\\Icons\\INV_Misc_Book_07")
-        end
         ns.db.char.lastLevel = level
+        ns.Consumables.QueueScan()
         SoftRefresh()
         BagRefresh()
     elseif event == "PLAYER_REGEN_DISABLED" then
@@ -152,6 +159,7 @@ f:SetScript("OnEvent", function(_, event, ...)
         end
         ns.Hud.Refresh()
         ns.RefreshMageBar()
+        C_Timer.After(1, function() pcall(ns.Buffs.WatchAuras) end)
         C_Timer.After(2, function() CheckReminders(false) end)
         SoftRefresh()
         BagRefresh()
@@ -162,13 +170,19 @@ f:SetScript("OnEvent", function(_, event, ...)
             pcall(ns.CC.OnCast, spellID)
         end
     elseif event == "SPELLS_CHANGED" then
-        ns.Learn.ScanSpells(false)
         ns.RefreshMageBar()
+        pcall(ns.SupplyControl.Refresh)
     elseif event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" or event == "NAME_PLATE_UNIT_ADDED" then
         pcall(ns.CC.Scan)
+        if event == "PLAYER_TARGET_CHANGED" then pcall(ns.Share.Remember, "target") end
     elseif event == "UNIT_AURA" then
         local unit = ...
-        if unit == "player" then SoftRefresh() else pcall(ns.CC.OnAura, unit) end
+        if unit == "player" then
+            SoftRefresh()
+            if not InCombatLockdown() then pcall(ns.Buffs.WatchAuras) end
+        else
+            pcall(ns.CC.OnAura, unit)
+        end
     elseif event == "PLAYER_EQUIPMENT_CHANGED" then
         ns.Stats.ClearCache()
         SoftRefresh()
@@ -176,14 +190,19 @@ f:SetScript("OnEvent", function(_, event, ...)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         SoftRefresh() -- uncached items were never stored in the stat cache, so no clear needed
         BagRefresh()
+        ns.Consumables.QueueScan() -- items whose tooltip wasn't ready get a category now
     elseif event == "BAG_UPDATE_DELAYED" then
         SoftRefresh()
         BagRefresh()
         if not InCombatLockdown() then pcall(ns.ConjureButton.Update) end
         pcall(ns.ShareButton.Update)
+        pcall(ns.SupplyControl.Update)
+        ns.Consumables.QueueScan()
+        pcall(ns.Buffs.CheckCraftNote)
     elseif event == "GROUP_ROSTER_UPDATE" then
-        if not InCombatLockdown() then pcall(ns.Intellect.Update) end
+        if not InCombatLockdown() then pcall(ns.BuffButton.Update) end
         pcall(ns.ShareButton.Update)
+        pcall(ns.Share.RememberGroup)
     end
 end)
 f:RegisterEvent("ADDON_LOADED")
@@ -211,10 +230,11 @@ local function Slash(msg)
     end
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
     local cmd, arg = msg:match("^(%S*)%s*(.*)$")
-    local tabs = { home = "home", overview = "home", rotation = "rotation", learn = "learn", leveling = "leveling", talents = "talents",
+    local tabs = { home = "home", overview = "home", rotation = "rotation", leveling = "leveling", talents = "talents",
         gear = "gear", quests = "quests", trainer = "trainer", riding = "riding", training = "training", spells = "training", mounts = "mounts", gold = "mounts",
         reminders = "reminders", news = "news", changes = "news", sources = "sources", about = "about", settings = "settings", options = "settings", config = "settings",
-        portals = "portals", portal = "portals", teleports = "portals", teleport = "portals", cc = "cc", sheep = "cc", mana = "mana" }
+        portals = "portals", portal = "portals", teleports = "portals", teleport = "portals", cc = "cc", sheep = "cc", mana = "mana",
+        supplies = "supplies" }
     if cmd == "" then
         ns.UI.Toggle()
     elseif cmd == "spec" then
@@ -244,15 +264,18 @@ local function Slash(msg)
             ns.ConjureButton.Refresh()
             ns.Print("Conjure button " .. (cfg.enabled and "shown" or "hidden") .. ".")
         end
-    elseif cmd == "buff" or cmd == "int" or cmd == "ai" then
-        if arg == "key" then ns.Intellect.StartKeyCapture()
-        elseif arg == "debug" then ns.Intellect.Debug()
+    elseif cmd == "buff" or cmd == "buffs" or cmd == "int" or cmd == "ai" then
+        if arg == "key" then ns.BuffButton.StartKeyCapture()
+        elseif arg == "debug" then ns.BuffButton.Debug()
+        elseif arg == "test" or arg == "preview" then
+            if InCombatLockdown() then ns.Print("Out of combat only.") return end
+            ns.Print("Buff button preview " .. (ns.BuffButton.TogglePreview() and "on: it stays on the bar even with nothing to do." or "off."))
         else
             local cfg = ns.db.char.intellect
             if InCombatLockdown() then ns.Print("Can't show or hide the buff button in combat.") return end
             cfg.enabled = not cfg.enabled
-            ns.Intellect.Refresh()
-            ns.Print("Arcane Intellect button " .. (cfg.enabled and "shown" or "hidden") .. ".")
+            ns.BuffButton.Refresh()
+            ns.Print("Buff button " .. (cfg.enabled and "shown" or "hidden") .. ".")
         end
     elseif cmd == "share" or cmd == "handout" or cmd == "give" then
         if arg == "menu" or arg == "list" then ns.ShareButton.ShowMenu()
@@ -265,16 +288,33 @@ local function Slash(msg)
             ns.Print("Hand out button " .. (cfg.enabled and "shown" or "hidden") .. ".")
         else ns.Share.HandOut() end
     elseif cmd == "bar" then
-        ns.MageBar.ResetPosition()
-        ns.Print("Mage buttons moved back to the default spot.")
+        if arg == "move" or arg == "unlock" then
+            if ns.MageBar.SetLocked(false) then ns.Print("Mage bar unlocked: drag the strip above it. /parzelle bar done when you're happy.") end
+        elseif arg == "done" or arg == "lock" then
+            if ns.MageBar.SetLocked(true) then ns.Print("Mage bar locked.") end
+        else
+            ns.MageBar.ResetPosition()
+            ns.Print("Mage buttons moved back to the default spot.")
+        end
+    elseif cmd == "quickbar" or cmd == "qb" then
+        if InCombatLockdown() then ns.Print("Out of combat only.") return end
+        local q = ns.db.char.quickBar
+        if arg == "reset" then ns.QuickBar.ResetPosition() ns.Print("Quick Bar moved back to the default spot.") return end
+        q.enabled = not q.enabled
+        ns.QuickBar.Refresh()
+        ns.Print("Quick Bar " .. (q.enabled and "shown" or "hidden") .. ".")
+    elseif cmd == "scan" then
+        ns.Consumables.Scan()
+        ns.Print("Bags rescanned for consumables.")
     elseif cmd == "remind" then
         CheckReminders(true)
     elseif tabs[cmd] then
         ns.UI.Open(tabs[cmd])
     else
-        ns.Print("/parzelle [home|rotation|gear|leveling|talents|learn|news|settings] · also: trainer quests riding portals cc mana reminders sources about")
+        ns.Print("/parzelle [home|rotation|gear|leveling|talents|news|settings] · also: trainer quests riding portals cc mana reminders sources about")
         ns.Print("/parzelle spec [arcane|fire|frost] · /parzelle profile [A|B] · /parzelle hud · /parzelle reset-hud · /parzelle remind")
-        ns.Print("/parzelle conjure [key|debug] · /parzelle buff [key|debug] · /parzelle share [menu|reset|toggle] · /parzelle bar (reset position)")
+        ns.Print("/parzelle conjure [key|debug] · /parzelle buff [key|debug|test] · /parzelle share [menu|reset|toggle] · /parzelle bar [move|done] (no word: reset position)")
+        ns.Print("/parzelle supplies · /parzelle quickbar [reset] · /parzelle scan (rescan bags)")
     end
 end
 

@@ -28,7 +28,7 @@ function Summary.OnCast(spellID, name)
     fight.casts[name] = fight.casts[name] + 1
 end
 
--- Rule-based tips. Each tip references a mechanic in content/learn.json.
+-- Rule-based tips. Each tip references a mechanic in content/play.json.
 -- knows(name) and gemCount are injectable for tests.
 function Summary.Tips(f, spec, context, knows, gemCount)
     knows = knows or function(name) return ns.Progress.Knows(name) end

@@ -8,8 +8,9 @@ Inputs:
     research/data.json   structured Forever Mage facts (every record carries
                          source_url + checked; those are kept in the Lua so the
                          addon can cite them in-game)
-    content/learn.json   teaching text + rotation priorities (hand-written,
-                         sourced; see content/README.md)
+    content/play.json    rotation priorities, Crowd control / Mana notes and
+                         leveling tips (hand-written, sourced; see
+                         content/README.md)
 
 Nothing in Data/*.lua is typed by hand: change the JSON and re-run this.
 Data/Changes.lua is NOT written here; the change poller owns it.
@@ -24,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RESEARCH = ROOT / "research" / "data.json"
-LEARN = ROOT / "content" / "learn.json"
+PLAY = ROOT / "content" / "play.json"
 TALENTS = ROOT / "research" / "talents_mage.json"
 ITEM_SOURCES = ROOT / "research" / "item_sources.json"
 OUT = ROOT / "Data"
@@ -212,7 +213,7 @@ def decode_any(url: str, trees: list[dict], trees_by_version: dict) -> dict:
     return decode_build(url, trees)
 
 
-def build(data: dict, learn: dict | None, talents: dict | None = None, sources: dict | None = None,
+def build(data: dict, play: dict | None, talents: dict | None = None, sources: dict | None = None,
           trees_by_version: dict | None = None) -> dict[str, str]:
     files: dict[str, str] = {}
     src = "research/data.json"
@@ -353,10 +354,10 @@ def build(data: dict, learn: dict | None, talents: dict | None = None, sources: 
     else:
         files["ItemSources.lua"] = HEADER.format(inputs="(research/item_sources.json missing)") + "\nns.Data.ItemSources = {}\nns.Data.QuestSources = {}\n"
 
-    if learn is not None:
-        write("Learn.lua", {"Learn": learn}, "content/learn.json", files)
+    if play is not None:
+        write("Play.lua", {"Play": play}, "content/play.json", files)
     else:
-        files["Learn.lua"] = HEADER.format(inputs="(content/learn.json missing)") + "\nns.Data.Learn = nil\n"
+        files["Play.lua"] = HEADER.format(inputs="(content/play.json missing)") + "\nns.Data.Play = nil\n"
     return files
 
 
@@ -364,13 +365,13 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="fail if generated files are out of date")
     ap.add_argument("--data", type=Path, default=RESEARCH)
-    ap.add_argument("--learn", type=Path, default=LEARN)
+    ap.add_argument("--play", type=Path, default=PLAY)
     ap.add_argument("--talents", type=Path, default=TALENTS)
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args()
 
     data = json.loads(args.data.read_text(encoding="utf-8"))
-    learn = json.loads(args.learn.read_text(encoding="utf-8")) if args.learn.exists() else None
+    play = json.loads(args.play.read_text(encoding="utf-8")) if args.play.exists() else None
     talents = json.loads(args.talents.read_text(encoding="utf-8")) if args.talents.exists() else None
     sources = json.loads(ITEM_SOURCES.read_text(encoding="utf-8")) if ITEM_SOURCES.exists() else None
     # Older calculator versions used by published build links (talents_mage_<build>.json).
@@ -378,7 +379,7 @@ def main() -> int:
     for extra in sorted(args.talents.parent.glob("talents_mage*.json")):
         t = json.loads(extra.read_text(encoding="utf-8"))
         trees_by_version[t["version"]] = t["trees"]
-    files = build(data, learn, talents, sources, trees_by_version)
+    files = build(data, play, talents, sources, trees_by_version)
 
     args.out.mkdir(parents=True, exist_ok=True)
     stale = []

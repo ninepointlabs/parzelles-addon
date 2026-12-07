@@ -41,7 +41,7 @@ local function renderCC(L, c)
         L:Spell(ns.Rotation.SpellId(cd.name), cd.name, nil, right, ns.Rotation.Icon(cd.name))
     end
     L:NextColumn()
-    local content = ns.Learn.Content()
+    local content = ns.Data.Play
     L:Label("Crowd control tips")
     local any = false
     for _, e in ipairs(content and content.mechanics or {}) do
@@ -56,7 +56,7 @@ local function renderCC(L, c)
 end
 
 local function renderMana(L, c)
-    local content = ns.Learn.Content()
+    local content = ns.Data.Play
     L:Text(UI.Hex(UI.C.dim) .. "How to stay out of the drink-after-every-pull loop. Facts from the research; anything unconfirmed is marked.|r", { size = 12 })
     local any = false
     for _, e in ipairs(content and content.mechanics or {}) do

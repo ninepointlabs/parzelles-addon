@@ -76,13 +76,19 @@ function S.Path(L, c)
             body = "Zone guides for levels 30-60 aren't published yet. Questie or the dungeon list can help.",
             button = { label = "Dungeons near your level", onClick = function() tab = "Zones & dungeons" UI.Refresh() end } })
     end
-    local content = ns.Learn.Content()
+    local content = ns.Data.Play
     local tips = content and content.leveling and c.spec and content.leveling[c.spec]
     if tips and tips[1] then
-        L:Card({ label = "Leveling as " .. c.spec, title = tips[1].title, body = tips[1].body,
-            button = { label = "More leveling tips", onClick = function() UI.Select("learn", "Leveling") end } })
+        L:Card({ label = "Leveling as " .. c.spec, title = tips[1].title, body = tips[1].body })
     end
     L:EndColumns()
+    if tips and #tips > 1 then
+        L:Label("More leveling tips")
+        for i = 2, #tips do
+            L:Row({ title = tips[i].title or "", sub = tips[i].body or "" })
+            for _, src in ipairs(tips[i].sources or {}) do L:Source({ source_url = src }) end
+        end
+    end
 end
 
 S["Zones & dungeons"] = function(L, c)
