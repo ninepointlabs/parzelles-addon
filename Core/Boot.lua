@@ -7,6 +7,7 @@ ns.EventFrame = f
 -- Conjure, buff and Hand out buttons (out of combat only).
 function ns.RefreshMageBar()
     pcall(ns.ConjureButton.Refresh)
+    pcall(ns.RefreshButton.Refresh)
     pcall(ns.BuffButton.Refresh)
     pcall(ns.ShareButton.Refresh)
 end
@@ -265,6 +266,16 @@ local function Slash(msg)
             ns.ConjureButton.Refresh()
             ns.Print("Conjure button " .. (cfg.enabled and "shown" or "hidden") .. ".")
         end
+    elseif cmd == "refresh" or cmd == "eat" then
+        if arg == "key" then ns.RefreshButton.StartKeyCapture()
+        elseif arg == "debug" then ns.RefreshButton.Debug()
+        else
+            local cfg = ns.db.char.refresh
+            if InCombatLockdown() then ns.Print("Can't show or hide the Refresh button in combat.") return end
+            cfg.enabled = not cfg.enabled
+            ns.RefreshButton.Refresh()
+            ns.Print("Refresh button " .. (cfg.enabled and "shown" or "hidden") .. ".")
+        end
     elseif cmd == "buff" or cmd == "buffs" or cmd == "int" or cmd == "ai" then
         if arg == "key" then ns.BuffButton.StartKeyCapture()
         elseif arg == "debug" then ns.BuffButton.Debug()
@@ -314,7 +325,7 @@ local function Slash(msg)
     else
         ns.Print("/parzelle [home|rotation|gear|leveling|talents|news|settings] · also: trainer quests riding portals cc mana reminders sources about")
         ns.Print("/parzelle spec [arcane|fire|frost] · /parzelle profile [A|B] · /parzelle hud · /parzelle reset-hud · /parzelle remind")
-        ns.Print("/parzelle conjure [key|debug] · /parzelle buff [key|debug|test] · /parzelle share [menu|reset|toggle] · /parzelle bar [move|done] (no word: reset position)")
+        ns.Print("/parzelle conjure [key|debug] · /parzelle refresh [key|debug] · /parzelle buff [key|debug|test] · /parzelle share [menu|reset|toggle] · /parzelle bar [move|done] (no word: reset position)")
         ns.Print("/parzelle supplies · /parzelle quickbar [reset] · /parzelle scan (rescan bags)")
     end
 end

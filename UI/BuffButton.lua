@@ -140,7 +140,7 @@ end
 
 function BB.Build()
     if btn then return btn end
-    cell = ns.MageBar.Cell("buff", 2)
+    cell = ns.MageBar.Cell("buff", 3)
     btn = CreateFrame("Button", BB.NAME, cell, "SecureActionButtonTemplate, BackdropTemplate")
     ns.MageBar.Decorate(btn, cell, BB.ICON)
     -- Mouse and key binding act on release (see SecureActionButton_OnClick).

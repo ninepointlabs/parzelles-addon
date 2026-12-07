@@ -138,7 +138,7 @@ end
 
 function SB.Build()
     if btn then return btn end
-    cell = ns.MageBar.Cell("share", 3)
+    cell = ns.MageBar.Cell("share", 4)
     btn = CreateFrame("Button", SB.NAME, cell, "BackdropTemplate")
     ns.MageBar.Decorate(btn, cell, SB.ICON)
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")

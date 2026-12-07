@@ -77,6 +77,8 @@ DB.charDefaults = {
     summary = { enabled = true },
     -- Conjure button: stock targets are per character (Settings > Conjure button).
     conjure = { enabled = true, point = nil, key = nil, water = 20, food = 20, gem = 1, loginNudge = true },
+    -- Refresh button (v0.2.4): left eat, right drink, middle / key both.
+    refresh = { enabled = true, key = nil },
     -- The buff button keeps v0.1's "intellect" keys: enabled = show the button,
     -- key = its key binding, brilliance / brillianceMin = the group version.
     intellect = { enabled = true, key = nil, brilliance = true, brillianceMin = 3 },

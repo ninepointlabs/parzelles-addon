@@ -120,7 +120,7 @@ What matters right now, every time you open the window:
 
 ### The mage buttons
 
-Two buttons on one small bar: **Conjure** and **Buff**. A third, **Hand out**, is optional and off by
+Three buttons on one small bar: **Conjure**, **Refresh** and **Buff**. A third, **Hand out**, is optional and off by
 default, because **Refreshments trade** on a player's right-click menu does the job (below).
 
 <p align="center"><img src="docs/img/mage-bar.webp" alt="The mage bar in game: Conjure (water 19/20), Arcane Intellect (all buffed) and Hand out with water and food counts" width="420">
@@ -145,6 +145,22 @@ out of mana gems.
 Targets are yours to set under *Settings › Mage buttons* (by default 20 water, 20 food and 1 gem;
 big stockpiles like 200 water and 80 food work too). It only uses conjure spells you know, and it
 shows up once you know one. When you're running low, Home and a short line after login remind you.
+
+#### Refresh: eat and drink
+
+The same split look as Conjure, but it **uses** food and water from your bags instead of making
+them. The icon shows the actual items: food on the left half, drink on the right (a half dims when
+you have none), with your counts underneath.
+
+| Click | Does |
+| --- | --- |
+| **Left-click** | Eat |
+| **Right-click** | Drink |
+| **Middle-click** or **your key** | Both at once |
+
+It picks the best you can use (the same pick as the Quick Bar) and never touches your buff food.
+Show or hide it and set its key under *Settings › Mage buttons*, or `/parzelle refresh` and
+`/parzelle refresh key`.
 
 #### Buff: one press, the next buff
 
@@ -194,8 +210,9 @@ until you tick them. Mana Shield and the wards are short combat shields, so they
 
 The three buttons sit side by side on one small bar. It's locked: press **Move bar** in
 *Settings › Mage buttons* (or `/parzelle bar move`), drag the strip above it, then **Done**
-(`/parzelle bar done`). `/parzelle bar` puts it back. No key is bound by default. Set one for Conjure
-or Buff under *Settings › Mage buttons › Set key* (or `/parzelle conjure key`, `/parzelle buff key`);
+(`/parzelle bar done`). `/parzelle bar` puts it back. No key is bound by default. Set one for Conjure,
+Refresh or Buff under *Settings › Mage buttons › Set key* (or `/parzelle conjure key`,
+`/parzelle refresh key`, `/parzelle buff key`);
 a key you set for the v0.1 Arcane Intellect button carries over. Shift, Ctrl, Alt and extra mouse
 buttons work; Super/Meta combos are never used.
 
@@ -339,6 +356,8 @@ current trees, and one that no longer fits shows its link instead of a wrong pic
 | `/parzelle conjure` | Show or hide the Conjure Button |
 | `/parzelle conjure key` | Bind a key to the Conjure Button |
 | `/parzelle conjure debug` | Show what the Conjure Button is set to cast and why |
+| `/parzelle refresh` | Show or hide the Refresh button (eat and drink) |
+| `/parzelle refresh key` | Bind a key to the Refresh button (eats and drinks at once) |
 | `/parzelle buff` | Show or hide the buff button (`key` binds it, `debug` explains what's next and why, `test` keeps it on the bar to preview) |
 | `/parzelle share` | Hand out: trade your target or the next person in your group |
 | `/parzelle share menu` | Pick who to hand out to (with everyone's mana) |

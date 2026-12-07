@@ -60,6 +60,7 @@ UI\Hud.lua
 UI\Bags.lua
 UI\MageBar.lua
 UI\ConjureButton.lua
+UI\RefreshButton.lua
 UI\BuffButton.lua
 UI\ShareButton.lua
 UI\SupplyControl.lua

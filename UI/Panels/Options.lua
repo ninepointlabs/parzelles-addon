@@ -71,7 +71,7 @@ end
 
 S["Mage buttons"] = function(L, c)
     local cfg, ai, bf = ns.db.char.conjure, ns.db.char.intellect, ns.db.char.buffs
-    L:Text("Conjure and Buff side by side on one small bar (plus Hand out, if you turn it on in Settings > Supplies). Each shows up once you know its spell. The bar is locked; press Move bar to drag it.", { size = 13 })
+    L:Text("Conjure, Refresh and Buff side by side on one small bar (plus Hand out, if you turn it on in Settings > Supplies). Each shows up once you know its spell. The bar is locked; press Move bar to drag it.", { size = 13 })
     L:Buttons({
         { label = ns.MageBar.IsLocked() and "Move bar" or "Done", onClick = function() ns.MageBar.SetLocked(not ns.MageBar.IsLocked()) UI.Refresh() end,
             tip = "Unlocked, the bar shows a drag strip and every button, even idle ones. /parzelle bar move · /parzelle bar done" },
@@ -97,6 +97,17 @@ S["Mage buttons"] = function(L, c)
     end
     L:Text(UI.Hex(UI.C.dim) .. "Big stockpiles (say 200 water and 80 food) work too: click Keep to step through.|r", { size = 12 })
     keyRow(L, cfg.key, "Conjure", ns.ConjureButton.StartKeyCapture, ns.ConjureButton.SetKey)
+
+    -- Refresh
+    local rf = ns.db.char.refresh
+    L:Label("Refresh button")
+    L:Text("Eat and drink from your bags: left-click eats, right-click drinks, middle-click (or your key) does both. Its icon shows the food on the left and the drink on the right; it uses the best you can, never your buff food.", { size = 12 })
+    L:Check("Show the Refresh button", rf.enabled, function(v)
+        if InCombatLockdown() then ns.Print("Out of combat only.") return end
+        rf.enabled = v
+        ns.RefreshButton.Refresh()
+    end)
+    keyRow(L, rf.key, "Refresh (eat and drink)", ns.RefreshButton.StartKeyCapture, ns.RefreshButton.SetKey)
 
     -- Buffs
     L:Label("Buff button")

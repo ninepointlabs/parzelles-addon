@@ -582,6 +582,53 @@ test("quick bar: best item per kind, secure /use bag slot, hidden when off", fun
     for _, m in ipairs(M.macros) do error("no macros may be created: " .. m.name) end
 end)
 
+test("refresh button: left eats, right drinks, middle/key both, never buff food", function()
+    S.level = 30
+    S.itemLines["item:7101"] = { "Spiced Wolf Stew", "Use: Restores 552 health over 21 sec. ... become well fed and gain 6 Stamina and Spirit for 15 min." }
+    S.itemLines["item:7103"] = { "Moist Cornbread", "Use: Restores 552 health over 21 sec." }
+    S.itemLines["item:1645"] = { "Moonberry Juice", "Use: Restores 1992 mana over 30 sec." }
+    S.itemInfo[7101] = { minLevel = 20, classID = 0 }; S.itemInfo[7103] = { minLevel = 15, classID = 0 }
+    S.itemInfo[1645] = { minLevel = 25, classID = 0 }
+    S.bagSlots = { [0] = { "item:7101", "item:7103" }, [1] = { "item:1645" } }
+    S.bagStacks = { ["0:1"] = 4, ["0:2"] = 10, ["1:1"] = 5 }
+    ns.Consumables.ClearCache()
+    ns.Consumables.Scan()
+    ns.RefreshButton.Refresh()
+    local b = _G.ParzellesRefreshButton
+    truthy(b, "button exists")
+    truthy(ns.MageBar.Shown().refresh, "on the mage bar")
+    eq(b:GetAttribute("type"), nil, "no plain fallback")
+    eq(b:GetAttribute("macrotext1"), "/use 0 2", "left: eat the cornbread, not the buff food")
+    eq(b:GetAttribute("macrotext2"), "/use 1 1", "right: drink")
+    eq(b:GetAttribute("macrotext3"), "/use 0 2\n/use 1 1", "middle / key: both")
+    truthy(b.stock:GetText():find("F 10", 1, true) and b.stock:GetText():find("W 5", 1, true), "counts shown")
+    -- no water: right-click does nothing, middle just eats
+    S.bagSlots = { [0] = { "item:7101", "item:7103" } }
+    ns.Consumables.Scan()
+    eq(b:GetAttribute("type2"), nil); eq(b:GetAttribute("macrotext3"), "/use 0 2")
+    -- combat: no re-aim until it ends
+    S.combat = true
+    S.bagSlots = { [0] = { "item:7101", "item:7103" }, [1] = { "item:1645" } }
+    ns.Consumables.Scan()
+    eq(b:GetAttribute("type2"), nil, "frozen in combat")
+    S.combat = false
+    M.Fire("PLAYER_REGEN_ENABLED")
+    eq(b:GetAttribute("macrotext2"), "/use 1 1", "re-aimed after combat")
+    -- the key middle-clicks (both)
+    ns.RefreshButton.SetKey("SHIFT-R")
+    eq(M.overrides["SHIFT-R"], "ParzellesRefreshButton:MiddleButton")
+    ns.RefreshButton.SetKey(nil)
+    local act = ns.RefreshButton.Actions(nil, nil)
+    eq(act.both, nil, "nothing to use: disarmed")
+    ns.db.char.refresh.enabled = false
+    ns.RefreshButton.Refresh()
+    eq(ns.MageBar.Shown().refresh, nil, "hidden when turned off")
+    ns.db.char.refresh.enabled = true
+    S.bagSlots, S.bagStacks, S.level = {}, nil, 24
+    ns.Consumables.ClearCache()
+    ns.Consumables.Scan()
+end)
+
 test("supply control and conjure button: explicit water and food", function()
     forget()
     local water, food = ns.Conjure.Spells("water")[1].display, ns.Conjure.Spells("food")[1].display
