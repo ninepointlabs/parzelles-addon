@@ -1,6 +1,6 @@
 -- Supply control: a compact, movable pair of buttons for when you want the
 -- conjure spells on their own (Settings > Supplies; off by default, because
--- the mage bar's Conjure button already does "whatever you're lowest on").
+-- the mage bar's Conjure button already does food on left-click, water on right).
 --
 --   Left button:  Conjure Water (highest rank you know).
 --   Right button: Conjure Food.

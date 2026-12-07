@@ -436,24 +436,28 @@ test("conjure button: secure /cast button, highest rank by name, key binding, co
     ns.ConjureButton.Refresh()
     local b = _G.ParzellesConjureButton
     truthy(b, "button exists")
-    eq(b:GetAttribute("type"), "macro")
-    eq(b:GetAttribute("macrotext"), "/cast " .. water.display, "casts by name: highest known rank")
+    eq(b:GetAttribute("type"), nil, "no plain fallback action")
+    eq(b:GetAttribute("type2"), "macro")
+    eq(b:GetAttribute("macrotext2"), "/cast " .. water.display, "right-click: water, by name (highest known rank)")
+    eq(b:GetAttribute("macrotext3"), "/cast " .. water.display, "key/middle: what you're shortest on")
+    eq(b:GetAttribute("type1"), nil, "no food spell: left-click does nothing")
     eq(b:GetAttribute("useOnKeyDown"), nil, "acts on release")
     truthy(b.stock:GetText():find("W 12", 1, true), "stock count shown")
-    -- stocked up: disarmed
+    -- stocked up: right-click still conjures water; the key/middle has nothing to do
     ns.db.char.conjure.water = 10
     ns.ConjureButton.Update()
-    eq(b:GetAttribute("type"), nil, "nothing to conjure -> disarmed")
+    eq(b:GetAttribute("type3"), nil, "nothing needed -> key disarmed")
+    eq(b:GetAttribute("macrotext2"), "/cast " .. water.display, "right-click still water")
     ns.db.char.conjure.water = 20
     -- combat: frozen
     S.combat = true
     ns.db.char.conjure.water = 10
     ns.ConjureButton.Update()
-    eq(b:GetAttribute("type"), nil, "doesn't re-aim in combat")
+    eq(b:GetAttribute("type3"), nil, "doesn't re-aim in combat")
     S.combat = false
     ns.db.char.conjure.water = 20
     ns.ConjureButton.Update()
-    eq(b:GetAttribute("type"), "macro")
+    eq(b:GetAttribute("type3"), "macro")
     truthy(_G.ParzellesMageBar:IsShown(), "mage bar shown")
     -- key binding via override click; Super/Meta refused; no key by default
     eq(ns.db.char.conjure.key, nil)
@@ -465,7 +469,7 @@ test("conjure button: secure /cast button, highest rank by name, key binding, co
     eq(ns.ConjureButton.KeyString("F"), "SHIFT-F")
     S.shift = false
     ns.ConjureButton.SetKey("SHIFT-F")
-    eq(M.overrides["SHIFT-F"], "ParzellesConjureButton:LeftButton")
+    eq(M.overrides["SHIFT-F"], "ParzellesConjureButton:MiddleButton", "the key makes what you're shortest on")
     eq(b.hotkey:GetText(), "SHIFT-F")
     ns.ConjureButton.SetKey(nil)
     eq(next(M.overrides), nil, "cleared")
@@ -596,11 +600,21 @@ test("supply control and conjure button: explicit water and food", function()
     S.combat = false
     M.Fire("PLAYER_REGEN_ENABLED")
     truthy(not _G.ParzellesSupplyControl:IsShown(), "hidden once combat ends")
-    -- the Conjure button: left = next needed (unchanged), right = water, shift+right = food
+    -- the Conjure button (v0.2.3): left = food, right = water, shift = mana gem, key/middle = next needed
     ns.ConjureButton.Refresh()
     local b = _G.ParzellesConjureButton
-    eq(b:GetAttribute("macrotext2"), "/cast " .. water)
-    eq(b:GetAttribute("shift-macrotext2"), "/cast " .. food)
+    eq(b:GetAttribute("macrotext1"), "/cast " .. food, "left-click: food")
+    eq(b:GetAttribute("macrotext2"), "/cast " .. water, "right-click: water")
+    eq(b:GetAttribute("shift-type1"), nil, "no gem spell: shift-click does the plain click")
+    local gem = ns.Conjure.Spells("gem")[1]
+    if gem then
+        know(gem.display)
+        ns.ConjureButton.Update()
+        eq(b:GetAttribute("shift-macrotext1"), "/cast " .. gem.display, "shift+click: mana gem")
+        eq(b:GetAttribute("shift-macrotext2"), "/cast " .. gem.display)
+    end
+    local act = ns.ConjureButton.Actions(function(k) return k == "water" and "W" or (k == "food" and "F" or nil) end, { spell = "W" })
+    eq(act.left, "F"); eq(act.right, "W"); eq(act.shift, nil); eq(act.auto, "W")
     local nxt = ns.Conjure.Next({ water = 5, food = 0, gem = 0 }, { water = 20, food = 20, gem = 1 }, function(k) return k ~= "gem" and "x" or nil end)
     eq(nxt.kind, "water", "gem unknown: water first")
     nxt = ns.Conjure.Next({ water = 20, food = 0, gem = 0 }, { water = 20, food = 20, gem = 1 }, function() return "x" end)

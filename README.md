@@ -128,22 +128,23 @@ default, because **Refreshments trade** on a player's right-click menu does the 
 
 #### Conjure
 
-A small button on your screen that shows how much **conjured water, food and mana gem** you have in
-your bags. **Each press casts the highest rank you know of whatever you're shortest on**, then the
-button moves on to the next thing. Keep pressing until you're stocked up.
+One button makes both, and shows how much **conjured water, food and mana gem** you have in your
+bags. Always the highest rank you know.
 
-**What it makes, in order**
+| Click | Conjures |
+| --- | --- |
+| **Left-click** | Food |
+| **Right-click** | Water |
+| **Shift+click** | A mana gem |
+| **Your key** or **middle-click** | Whatever you're shortest on: a mana gem if you have none, then water up to your target, then food |
 
-1. **A mana gem**, if you have none.
-2. **Water**, until you reach your target.
-3. **Food**, until you reach your target.
+**The icon is split the same way:** food on the left half, water on the right. A half is bright
+while you're below its target and dims once you're stocked. A small gem in the corner means you're
+out of mana gems.
 
 Targets are yours to set under *Settings › Mage buttons* (by default 20 water, 20 food and 1 gem;
 big stockpiles like 200 water and 80 food work too). It only uses conjure spells you know, and it
 shows up once you know one. When you're running low, Home and a short line after login remind you.
-
-**Right-click** always conjures water and **Shift+right-click** always conjures food, whatever the
-left click would make.
 
 #### Buff: one press, the next buff
 

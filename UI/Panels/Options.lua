@@ -80,7 +80,7 @@ S["Mage buttons"] = function(L, c)
 
     -- Conjure
     L:Label("Conjure")
-    L:Text("Each press casts the highest rank you know of whatever you're shortest on: a mana gem if you have none, then water up to your target, then food. Right-click always conjures water, Shift+right-click always conjures food.", { size = 12 })
+    L:Text("One button for both: left-click conjures food, right-click conjures water, Shift+click a mana gem. Its icon is split the same way (food left, water right); a half lights up while you're below its target. Your key, or a middle-click, makes whatever you're shortest on: a mana gem if you have none, then water, then food.", { size = 12 })
     L:Check("Show the Conjure button", cfg.enabled, function(v)
         if InCombatLockdown() then ns.Print("Out of combat only.") return end
         cfg.enabled = v
@@ -227,7 +227,7 @@ S.Supplies = function(L, c)
 
     -- Supply control
     L:Label("Supply control")
-    L:Text("A small separate pair of buttons: Conjure Water and Conjure Food, with your stock on them. Handy if you'd rather not use the Conjure button's \"lowest first\" order.", { size = 12 })
+    L:Text("A small separate pair of buttons: Conjure Water and Conjure Food, with your stock on them. Handy if you want them apart from the mage bar.", { size = 12 })
     local function scRefresh() if InCombatLockdown() then ns.Print("Changes apply when combat ends.") end ns.SupplyControl.Refresh() end
     L:Check("Show the supply control", sc.enabled, function(v) sc.enabled = v scRefresh() end)
     L:Check("Locked", sc.locked, function(v) sc.locked = v scRefresh() end, "Unlock to drag it by the strip on top.")

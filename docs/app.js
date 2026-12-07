@@ -44,7 +44,7 @@
   // --- Loading screen tips (all true of the addon) --------------------------
   const tips = [
     "The Rotation page only lists spells you can actually cast at your level.",
-    "One press of the Conjure button makes whatever you're shortest on: gem, then water, then food.",
+    "Conjure button: left-click for food, right-click for water. Its icon is split the same way.",
     "Hover any item: the tooltip counts fire, frost or arcane damage only for the spec that uses it.",
     "Upgrades in your bags glow. A new one gets a quick alert.",
     "Click a gear item to see who drops it, then mark the dungeon entrance on your map.",

@@ -1,7 +1,13 @@
--- Conjure button: shows your conjured stock (water / food / mana gem) and each
--- press casts the highest known rank of whatever is most needed: the mana gem
--- if you have none, then water below your target, then food.
--- Right-click always conjures water, Shift+right-click always conjures food.
+-- Conjure button: one button for both, and it shows your conjured stock.
+--
+--   Left-click:   Conjure Food.         Right-click: Conjure Water.
+--   Shift+click:  Conjure Mana Gem.     Key / middle-click: whatever you're
+--                                       shortest on (gem, then water, then food).
+--
+-- The icon is split to match: food on the left half, water on the right, each
+-- half bright while you're below its target and dimmed once you're stocked.
+-- A small gem in the corner means you're out of mana gems. Always the highest
+-- rank you know.
 --
 -- Rules this follows (lessons from Andric's Addon on Forever):
 --   * A secure action button (SecureActionButtonTemplate) does the cast; every
@@ -14,7 +20,7 @@
 --   * The key is an override binding that clicks the button directly
 --     (Settings > Mage buttons > Set key), per character, out of combat. No key
 --     is bound by default.
---   * It sits on the mage bar (UI/MageBar.lua) with the buff and hand-out buttons.
+--   * It sits on the mage bar (UI/MageBar.lua) with the buff button.
 local _, ns = ...
 local UI = ns.UI
 
@@ -26,7 +32,6 @@ CB.CLICK = CB.NAME
 
 local btn, cell, current
 
-local function setLook(active) ns.MageBar.SetLook(btn, active) end
 
 -- Stock line under the button: "W 12 · F 20 · G 1" (only kinds you can conjure).
 function CB.StockText(counts, targets, knownSpell)
@@ -42,35 +47,66 @@ function CB.StockText(counts, targets, knownSpell)
     return table.concat(parts, UI.Hex(UI.C.dim) .. " · |r")
 end
 
+-- Split icon look: each half bright while that kind is below its target.
+local function setHalves(counts, targets)
+    local any = false
+    for kind, tex in pairs({ food = btn.icon, water = btn.icon2 }) do
+        local known = ns.Conjure.KnownSpell(kind) ~= nil
+        local need = known and (targets[kind] or 0) > 0 and (counts[kind] or 0) < targets[kind]
+        any = any or need
+        tex:SetDesaturated(not need)
+        tex:SetAlpha(need and 1 or (known and 0.55 or 0.25))
+    end
+    local gemNeed = ns.Conjure.KnownSpell("gem") ~= nil and (targets.gem or 0) > 0 and (counts.gem or 0) < targets.gem
+    btn.gem:SetShown(gemNeed and true or false)
+    any = any or gemNeed
+    btn:SetBackdropBorderColor(unpack(any and UI.Accent() or UI.C.border))
+end
+
+-- Which spell each click casts: { left, right, shift, auto } (pure, for tests).
+function CB.Actions(knownSpell, pick)
+    knownSpell = knownSpell or ns.Conjure.KnownSpell
+    return {
+        left = knownSpell("food"),
+        right = knownSpell("water"),
+        shift = knownSpell("gem"),
+        auto = pick and pick.spell or nil,
+    }
+end
+
+local function arm(suffix, spell)
+    btn:SetAttribute("type" .. suffix, spell and "macro" or nil)
+    btn:SetAttribute("macrotext" .. suffix, spell and ns.MageBar.CastText(spell) or nil)
+end
+
 -- Re-aim the secure button (out of combat only).
 function CB.Update()
     if not btn then return end
     local counts, targets = ns.Conjure.Counts(), ns.Conjure.Targets()
     btn.stock:SetText(CB.StockText(counts, targets))
+    setHalves(counts, targets)
     if InCombatLockdown() then
         btn.status:SetText(UI.Hex(UI.C.dim) .. "in combat|r")
         return
     end
     local pick, reason = ns.Conjure.Next(counts, targets)
     current = pick
-    -- Explicit actions on the right button (out of combat only, like everything secure).
-    local water, food = ns.Conjure.KnownSpell("water"), ns.Conjure.KnownSpell("food")
-    btn:SetAttribute("type2", water and "macro" or nil)
-    btn:SetAttribute("macrotext2", water and ns.MageBar.CastText(water) or nil)
-    btn:SetAttribute("shift-type2", food and "macro" or nil)
-    btn:SetAttribute("shift-macrotext2", food and ns.MageBar.CastText(food) or nil)
+    local act = CB.Actions(nil, pick)
+    -- No plain "type": every click has its own action (a stale fallback could cast the wrong thing).
+    arm("", nil)
+    arm("1", act.left)                -- left: food
+    arm("2", act.right)               -- right: water
+    arm("3", act.auto)                -- middle-click and the key: what you're shortest on
+    -- Shift: mana gem; without the gem spell, shift-clicks do what plain clicks do.
+    arm("shift-", nil)
+    btn:SetAttribute("shift-type1", act.shift and "macro" or nil)
+    btn:SetAttribute("shift-macrotext1", act.shift and ns.MageBar.CastText(act.shift) or nil)
+    btn:SetAttribute("shift-type2", act.shift and "macro" or nil)
+    btn:SetAttribute("shift-macrotext2", act.shift and ns.MageBar.CastText(act.shift) or nil)
     if pick then
-        btn:SetAttribute("type", "macro")
-        btn:SetAttribute("macrotext", ns.MageBar.CastText(pick.spell))
-        btn.icon:SetTexture(ns.Rotation.Icon(pick.spell) ~= "Interface\\Icons\\INV_Misc_QuestionMark" and ns.Rotation.Icon(pick.spell) or ns.Conjure.ICONS[pick.kind])
         btn.status:SetText(ns.Conjure.LABELS[pick.kind] .. UI.Hex(UI.C.dim) .. (" %d/%d|r"):format(pick.have, pick.want))
-        setLook(true)
     else
-        btn:SetAttribute("type", nil)
-        btn:SetAttribute("macrotext", nil)
-        btn.icon:SetTexture(ns.Conjure.ICONS.water)
         btn.status:SetText(UI.Hex(UI.C.dim) .. (reason == "stocked up" and "stocked up" or "nothing yet") .. "|r")
-        setLook(false)
     end
     btn.reason = reason
     if GameTooltip:IsShown() and GameTooltip:GetOwner() == btn then btn:GetScript("OnEnter")(btn) end
@@ -88,13 +124,34 @@ function CB.Build()
     if btn then return btn end
     cell = ns.MageBar.Cell("conjure", 1)
     btn = CreateFrame("Button", CB.NAME, cell, "SecureActionButtonTemplate, BackdropTemplate")
-    ns.MageBar.Decorate(btn, cell, ns.Conjure.ICONS.water)
+    ns.MageBar.Decorate(btn, cell, ns.Conjure.ICONS.food)
+    -- Split icon: food on the left half (left-click), water on the right (right-click).
+    btn.icon:ClearAllPoints()
+    btn.icon:SetPoint("TOPLEFT", 1, -1)
+    btn.icon:SetPoint("BOTTOMRIGHT", btn, "BOTTOM", 0, 1)
+    btn.icon:SetTexCoord(0.25, 0.75, 0.07, 0.93)
+    btn.icon2 = btn:CreateTexture(nil, "ARTWORK")
+    btn.icon2:SetPoint("TOPLEFT", btn, "TOP", 0, -1)
+    btn.icon2:SetPoint("BOTTOMRIGHT", -1, 1)
+    btn.icon2:SetTexCoord(0.25, 0.75, 0.07, 0.93)
+    btn.icon2:SetTexture(ns.Conjure.ICONS.water)
+    btn.divider = btn:CreateTexture(nil, "OVERLAY")
+    btn.divider:SetColorTexture(0, 0, 0, 0.9)
+    btn.divider:SetPoint("TOP", 0, -1)
+    btn.divider:SetPoint("BOTTOM", 0, 1)
+    btn.divider:SetWidth(2)
+    btn.gem = btn:CreateTexture(nil, "OVERLAY")
+    btn.gem:SetSize(14, 14)
+    btn.gem:SetPoint("BOTTOMLEFT", 2, 2)
+    btn.gem:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    btn.gem:SetTexture(ns.Conjure.ICONS.gem)
+    btn.gem:Hide()
     -- Mouse and key binding act on release (same as Andric's working button).
     btn:RegisterForClicks("AnyUp", "AnyDown")
     btn:SetAttribute("useOnKeyDown", false)
     btn:SetScript("OnEnter", function(s)
         GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Conjure: " .. (current and current.spell or "nothing needed"), 1, 0.82, 0)
+        GameTooltip:SetText("Conjure food & water", 1, 0.82, 0)
         local counts, targets = ns.Conjure.Counts(), ns.Conjure.Targets()
         for _, kind in ipairs({ "gem", "water", "food" }) do
             local spell = ns.Conjure.KnownSpell(kind)
@@ -102,10 +159,13 @@ function CB.Build()
                 GameTooltip:AddDoubleLine(ns.Conjure.LABELS[kind]:gsub("^%l", string.upper), ("%d / %d"):format(counts[kind] or 0, targets[kind] or 0), 1, 1, 1, 1, 1, 1)
             end
         end
-        if not current then GameTooltip:AddLine("Nothing to conjure: " .. (s.reason or "?"), 0.7, 0.7, 0.7, true) end
-        GameTooltip:AddLine("Click or press " .. (CB.Key() or "your key (Settings > Mage buttons)") .. ": one cast per press, highest rank you know.", 0.6, 0.6, 0.6, true)
-        GameTooltip:AddLine("Order: mana gem if you have none, then water, then food. Targets in Settings.", 0.6, 0.6, 0.6, true)
-        GameTooltip:AddLine("Right-click: Conjure Water · Shift+right-click: Conjure Food.", 0.6, 0.6, 0.6, true)
+        local act = CB.Actions(nil, current)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("Left-click", act.left or "(Conjure Food not known yet)", 0.6, 0.8, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Right-click", act.right or "(Conjure Water not known yet)", 0.6, 0.8, 1, 1, 1, 1)
+        if act.shift then GameTooltip:AddDoubleLine("Shift+click", act.shift, 0.6, 0.8, 1, 1, 1, 1) end
+        GameTooltip:AddDoubleLine((CB.Key() and (CB.Key() .. " / ") or "") .. "Middle-click", act.auto or ("nothing: " .. (s.reason or "?")), 0.6, 0.8, 1, 1, 1, 1)
+        GameTooltip:AddLine("A half lights up while you're below its target (Settings > Mage buttons); the key and middle-click make whatever you're shortest on: mana gem, then water, then food.", 0.6, 0.6, 0.6, true)
         if InCombatLockdown() then GameTooltip:AddLine("Out of combat only.", 1, 0.5, 0.3, true) end
         GameTooltip:Show()
     end)
@@ -135,7 +195,7 @@ function CB.Debug()
     local counts = ns.Conjure.Counts()
     ns.Print("Conjure button debug:")
     print(("  shown=%s combat=%s enabled=%s"):format(tostring(cell:IsShown()), tostring(InCombatLockdown()), tostring(ns.db.char.conjure.enabled)))
-    print(("  type=%s macrotext=%s useOnKeyDown=%s"):format(a("type"), a("macrotext"), a("useOnKeyDown")))
+    print(("  left=%s right=%s shift=%s key/middle=%s useOnKeyDown=%s"):format(a("macrotext1"), a("macrotext2"), a("shift-macrotext1"), a("macrotext3"), a("useOnKeyDown")))
     print(("  stock water=%d food=%d gem=%d"):format(counts.water, counts.food, counts.gem))
     for _, kind in ipairs({ "water", "food", "gem" }) do print(("  %s spell: %s"):format(kind, tostring(ns.Conjure.KnownSpell(kind)))) end
     print("  key: " .. tostring(CB.Key()))
@@ -149,7 +209,7 @@ end
 
 function CB.ApplyKey()
     if not btn then return end
-    ns.MageBar.ApplyKey(btn, CB.CLICK, CB.Key())
+    ns.MageBar.ApplyKey(btn, CB.CLICK, CB.Key(), "MiddleButton") -- the key makes whatever you're shortest on
 end
 
 function CB.SetKey(key)

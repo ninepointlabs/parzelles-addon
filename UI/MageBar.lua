@@ -171,10 +171,10 @@ end
 
 -- Apply one button's key: owner = the button itself, so each button's binding
 -- is cleared and set on its own.
-function Bar.ApplyKey(btn, clickName, key)
+function Bar.ApplyKey(btn, clickName, key, mouseButton)
     if not btn or InCombatLockdown() then return end
     ClearOverrideBindings(btn)
-    if key then SetOverrideBindingClick(btn, true, key, clickName, "LeftButton") end
+    if key then SetOverrideBindingClick(btn, true, key, clickName, mouseButton or "LeftButton") end
     btn.hotkey:SetText(key and ((GetBindingText and GetBindingText(key, true)) or key) or "")
 end
 
