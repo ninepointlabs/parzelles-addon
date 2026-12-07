@@ -53,7 +53,8 @@
     "Don't set your hearthstone to a city you can teleport to: bind it where you're questing.",
     "With dual spec, talent spec one and two each keep their own Mage profile.",
     "Search at the top of the sidebar finds any spell, talent, item, quest or dungeon.",
-    "New lessons in Learn the Mage unlock as you level.",
+    "The buff button does one thing per press: your own buffs first, then your group's.",
+    "Hand out fills the trade with that class's water and food. You still press Trade.",
     "Every page has a Sources & notes link. Unconfirmed facts are marked, never guessed.",
     "Type /parzelle or /mage to open the window.",
   ];

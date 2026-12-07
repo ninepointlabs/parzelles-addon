@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Parzelle's Addon · the Mage companion for WoW Forever</title>
-<meta name="description" content="Parzelle's Addon: the do-everything Mage companion for World of Warcraft: Forever. Rotation help, a Conjure button for water, food and mana gems, an Arcane Intellect buff button, one-click food and water hand-outs, Polymorph tracking, portals and teleports, gear upgrade tips, leveling, talents and a full Learn the Mage mode.">
+<meta name="description" content="Parzelle's Addon: the do-everything Mage companion for World of Warcraft: Forever. Rotation help, a Conjure button for water, food and mana gems, a buff button for all your Mage buffs, one-click food and water hand-outs by class, a consumables Quick Bar, Polymorph tracking, portals and teleports, gear upgrade tips, leveling and talents.">
 <meta name="theme-color" content="#0b0806">
 <link rel="canonical" href="https://parzelles-addon.myazerothlife.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Parzelle's Addon">
 <meta property="og:title" content="Parzelle's Addon · the Mage companion for WoW Forever">
-<meta property="og:description" content="Parzelle's Addon: the do-everything Mage companion for World of Warcraft: Forever. Rotation help, a Conjure button for water, food and mana gems, an Arcane Intellect buff button, one-click food and water hand-outs, Polymorph tracking, portals and teleports, gear upgrade tips, leveling, talents and a full Learn the Mage mode.">
+<meta property="og:description" content="Parzelle's Addon: the do-everything Mage companion for World of Warcraft: Forever. Rotation help, a Conjure button for water, food and mana gems, a buff button for all your Mage buffs, one-click food and water hand-outs by class, a consumables Quick Bar, Polymorph tracking, portals and teleports, gear upgrade tips, leveling and talents.">
 <meta property="og:url" content="https://parzelles-addon.myazerothlife.com/">
 <meta property="og:image" content="https://parzelles-addon.myazerothlife.com/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="Parzelle the Mage beside the Parzelle's Addon home window">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Parzelle's Addon · the Mage companion for WoW Forever">
-<meta name="twitter:description" content="Parzelle's Addon: the do-everything Mage companion for World of Warcraft: Forever. Rotation help, a Conjure button for water, food and mana gems, an Arcane Intellect buff button, one-click food and water hand-outs, Polymorph tracking, portals and teleports, gear upgrade tips, leveling, talents and a full Learn the Mage mode.">
+<meta name="twitter:description" content="Parzelle's Addon: the do-everything Mage companion for World of Warcraft: Forever. Rotation help, a Conjure button for water, food and mana gems, a buff button for all your Mage buffs, one-click food and water hand-outs by class, a consumables Quick Bar, Polymorph tracking, portals and teleports, gear upgrade tips, leveling and talents.">
 <meta name="twitter:image" content="https://parzelles-addon.myazerothlife.com/og.png">
 <link rel="icon" href="favicon.jpg" type="image/jpeg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -102,7 +102,7 @@
 <section class="section buff" id="conjure">
   <div class="section-head">
     <h2 class="heading">The Mage Buttons</h2>
-    <p class="sub">Conjure, buff and hand out: water, food, a mana gem and Arcane Intellect, one press at a time.</p>
+    <p class="sub">Conjure, buff and hand out: water, food, a mana gem and every buff you keep up, one press at a time.</p>
   </div>
 
   <div class="spotlight">
@@ -126,7 +126,8 @@
       <p class="steps-title">Make it yours</p>
       <ul class="rules">
         <li>No key is bound by default. Pick one under <em>Settings › Mage buttons › Set key</em>, or type <code>/parzelle conjure key</code>. Shift, Ctrl, Alt and extra mouse buttons work; Super combos are never used.</li>
-        <li>It shares a small bar with the Arcane Intellect and Hand out buttons. Drag the strip above them to move it. <code>/parzelle conjure</code> shows or hides it.</li>
+        <li>Right-click always conjures water, Shift+right-click always conjures food.</li>
+        <li>It shares a small bar with the Buff and Hand out buttons. The bar is locked: <code>/parzelle bar move</code> to drag it, <code>/parzelle bar done</code> to lock it. <code>/parzelle conjure</code> shows or hides the button.</li>
         <li>It appears once you know a conjure spell. When you're low, Home and a line after login remind you.</li>
       </ul>
       <p class="steps-title">Blizzard's rules, kept</p>
@@ -136,8 +137,8 @@
       </ul>
       <p class="steps-title">Next to it on the bar</p>
       <ul class="rules">
-        <li><b>Arcane Intellect, buff next:</b> one press buffs the nearest friendly player who's missing it: you, then your group, your target, then nearby players. Warriors and Rogues are skipped. If you know Arcane Brilliance, it's used when three or more of your party need the buff.</li>
-        <li><b>Hand out:</b> one click opens a trade with your target, or with whoever in your group is lowest on mana and hasn't had any yet. The trade window fills itself with water and food they can use, and you press Trade. Right-click lists your group with everyone's mana. Group members who open a trade with you get the same offer.</li>
+        <li><b>Buff, next please:</b> one press does the next thing. Your own buffs first when they're missing or about to run out (armor, Arcane Intellect, Ice Barrier for Frost), then your buff food and weapon oil, then the next friendly player who needs Arcane Intellect: your group, your target, then nearby players, in a rank that lands on their level. Warriors and Rogues are skipped, and so is anyone flagged for PvP unless you are. Shift-click skips for two minutes. Amplify and Dampen Magic are there if you tick them. If you know Arcane Brilliance and carry Arcane Powder, it's used when three or more of your party need Intellect.</li>
+        <li><b>Hand out:</b> one click opens a trade with your target, or with whoever in your group is lowest on mana and hasn't had any yet. The trade window fills itself with that class's amounts (a Priest gets 60 water and 20 food, a Warrior 40 food and no water; all yours to change), and you press Trade. Right-click lists your group with everyone's mana. Group members who open a trade with you get the same offer.</li>
       </ul>
     </div>
 
@@ -155,11 +156,11 @@
   <div class="in-game">
     <figure>
       <button type="button" data-zoom><img src="img/mage-bar.webp" alt="The mage bar in game: Conjure showing water 19 of 20, Arcane Intellect showing all buffed, and Hand out with Parzelle's water and food counts" width="698" height="216" loading="lazy" decoding="async"></button>
-      <figcaption>In game: Conjure (water 19/20), Arcane Intellect (all buffed) and Hand out, side by side on one bar.</figcaption>
+      <figcaption>In game (v0.1): Conjure (water 19/20), the buff button (all buffed) and Hand out, side by side on one bar.</figcaption>
     </figure>
     <figure>
       <button type="button" data-zoom><img src="img/mage-bar-tooltip.webp" alt="Parzelle casting Arcane Intellect, with the buff button's tooltip saying everyone nearby is buffed" width="609" height="509" loading="lazy" decoding="async"></button>
-      <figcaption>Parzelle buffing: the Arcane Intellect button's tooltip says who's next, or that everyone nearby is buffed.</figcaption>
+      <figcaption>Parzelle buffing: the buff button's tooltip says what's next and why, or that everyone nearby is buffed.</figcaption>
     </figure>
   </div>
   <p class="privacy">Screenshots from Parzelle's game, cropped so no other players' names show.</p>
@@ -195,7 +196,7 @@
           </ul>
           <h4>How it works</h4>
           <div class="how"><p>Three cards across the top: what your trainer has for you now (or at your next visit), your savings toward Apprentice Riding at 40 and Journeyman at 60 with a progress bar, and your next class quest.</p>
-            <p>Below them, <em>Needs attention</em> lists missing buffs, conjured food and water running low, upgrades sitting in your bags, unread news and new lessons, each with a button that takes you there. Next to it: your rotation at a glance.</p></div>
+            <p>Below them, <em>Needs attention</em> lists missing buffs, conjured food and water running low, upgrades sitting in your bags and unread news, each with a button that takes you there. Next to it: your rotation at a glance.</p></div>
           <h4>Rewards</h4>
           <div class="rewards">
             <div class="item" tabindex="0" data-quality="rare">
@@ -449,34 +450,33 @@
           <figure class="shot"><button type="button" data-zoom><img src="img/talents.webp" alt="Talents: the Frost leveling build drawn on Forever's three trees" width="1134" height="765" loading="lazy" decoding="async"></button></figure>
         </div>
 
-        <div class="quest" id="q-learn" data-zone="The Library" data-level="10">
-          <h3>Learn the Mage</h3>
-          <p>Every spell and talent explained: what it does, when to use it and which rank.
-            Then how the class works, including Forever's new Comprehension tradeskill,
-            playing in a group, leveling each spec and the common mistakes. New lessons
-            unlock as you level, and the first time you learn a spell you get a short hint.</p>
+        <div class="quest" id="q-supplies" data-zone="The Pantry" data-level="10">
+          <h3>A Well-Stocked Pack</h3>
+          <p>A Quick Bar with the best health potion, mana potion, food, buff food, water,
+            healthstone, bandage, scroll, elixir and weapon oil in your bags, each one click
+            away. Hand-out amounts by class, so your Priest gets the water and your Warrior
+            gets the food. And a small Conjure Water / Conjure Food control if you want one.</p>
           <h4>Objectives</h4>
           <ul class="objectives">
-            <li>Read about every spell and talent</li>
-            <li>Unlock lessons as you level</li>
-            <li>Learn your role in a group</li>
+            <li>Drink, eat or potion up with one click</li>
+            <li>Fill every trade window for the right class</li>
+            <li>Never run out of buff food</li>
           </ul>
           <h4>How it works</h4>
-          <div class="how"><p>The sections are <em>Lessons</em>, <em>Spells</em>, <em>Talents</em>, <em>How the class works</em> (mana, downranking, crowd control, Comprehension and more), <em>In a group</em>, <em>Leveling</em> (tips for each spec) and <em>Common mistakes</em>. Anything the sources couldn't confirm is marked.</p></div>
+          <div class="how"><p>Everything's under <em>Settings › Supplies</em>. The Quick Bar picks the strongest item you can use, finishes small stacks first, and can lie flat or stand up; hide any kind you don't carry. Buff food follows Automatic, Tank, DPS, Healer or Fishing, or your favorites, and is only eaten from its own button. The trade fill finds the class from the trade window, or by matching the name against your group, guild and friends.</p></div>
           <h4>Rewards</h4>
           <div class="rewards">
-            <div class="item" tabindex="0" data-quality="legendary">
-              <img src="https://render.worldofwarcraft.com/us/icons/56/inv_misc_book_07.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
-              <span class="item-name">Tome of the Whole Mage</span>
+            <div class="item" tabindex="0" data-quality="rare">
+              <img src="https://render.worldofwarcraft.com/us/icons/56/inv_misc_bag_10.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+              <span class="item-name">Bottomless Supply Satchel</span>
               <div class="tooltip" role="tooltip">
-                <b class="q-legendary">Tome of the Whole Mage</b>
-                <span>Soulbound</span>
-                <span class="use">Use: Teaches you everything there is about the class.</span>
-                <i>"Unconfirmed facts are marked. The arcane rewards precision."</i>
+                <b class="q-rare">Bottomless Supply Satchel</b>
+                <span>Binds when picked up</span>
+                <span class="use">Use: Puts the right consumable under your mouse.</span>
+                <i>"Water for the priest. Bread for the warrior. Nothing for the Hearthstone."</i>
               </div>
             </div>
           </div>
-          <figure class="shot"><button type="button" data-zoom><img src="img/learn.webp" alt="Learn the Mage: the lessons unlocked by level 8, newest first" width="1135" height="768" loading="lazy" decoding="async"></button></figure>
         </div>
 
         <div class="quest" id="q-news" data-zone="The Library" data-level="18">
@@ -533,7 +533,7 @@
       <p>Parzelle Starfall is the Mage this addon is named for: a High Order Skyborne who
         started out on Zephras Isle. At level 8 she hadn't picked a spec yet.</p>
       <p>Parzelle's Addon is built for her and tested on her. The screenshots on this page are
-        hers: her Home screen at level 8, her first lessons, her Frost talent path, and the mage
+        hers: her Home screen at level 8, her rotation, her Frost talent path, and the mage
         bar buffing her with Arcane Intellect.</p>
       <p>If you see a Skyborne Mage handing out water and opening portals, say hello.</p>
       <p class="signoff">May your mana never run dry.</p>

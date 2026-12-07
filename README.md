@@ -39,12 +39,12 @@ that shows you what to do next.
 - [Features](#features)
   - [Home](#home)
   - [The mage buttons](#the-mage-buttons)
+  - [Supplies: hand-out amounts, supply control and the Quick Bar](#supplies-hand-out-amounts-supply-control-and-the-quick-bar)
   - [Rotation, crowd control and mana](#rotation-crowd-control-and-mana)
   - [Gear: tooltips, bags and where to get it](#gear-tooltips-bags-and-where-to-get-it)
   - [Leveling](#leveling)
   - [Portals and teleports](#portals-and-teleports)
   - [Talents](#talents)
-  - [Learn the Mage](#learn-the-mage)
   - [What's new and reminders](#whats-new-and-reminders)
   - [Settings, specs and dual spec](#settings-specs-and-dual-spec)
 - [Slash commands](#slash-commands)
@@ -58,13 +58,16 @@ that shows you what to do next.
 
 ## Install
 
-Every version is on [GitHub Releases](https://github.com/ninepointlabs/parzelles-addon/releases)
-(latest: **v0.1.0**). For World of Warcraft: Forever only.
+Every version is on [GitHub Releases](https://github.com/ninepointlabs/parzelles-addon/releases).
+This README describes **v0.2.0**. For World of Warcraft: Forever only.
 
 ### Requirements
 
 - **World of Warcraft: Forever** (Interface 16001). Classic Era and retail clients won't load it, by design.
 - No other addons needed.
+- **Coming from Pocket Buffs or ForeverConsumables?** Parzelle's Addon now does both jobs for a Mage
+  (the buff button, the hand-out trade fill and the Quick Bar). Turn those two addons off in the
+  AddOns list, or you'll get two buff buttons and two fills of every trade window.
 
 ### With OmaForge (Linux)
 
@@ -89,7 +92,7 @@ omaforge update -c forever     # later, to pick up new releases
 1. Type **`/parzelle`** (or `/mage`). The first time, you pick **Arcane**, **Fire** or **Frost**.
    Talents start at level 10, so if you haven't decided yet, pick the spec you plan to level as.
 2. Start on **Home**: it tells you what to do next.
-3. Optional: bind keys to the [mage buttons](#the-mage-buttons) (Conjure, Arcane Intellect) under
+3. Optional: bind keys to the [mage buttons](#the-mage-buttons) (Conjure, Buff) under
    **Settings › Mage buttons › Set key**. No key is bound by default.
 
 You can change spec at any time with the spec pill at the top of the window. With dual spec, talent
@@ -100,7 +103,7 @@ spec 1 and 2 each keep their own profile (see [Settings, specs and dual spec](#s
 ## Features
 
 The window has a grouped sidebar (Home · *Play:* Rotation, Gear · *Progress:* Leveling, Talents ·
-*Learn:* Learn the Mage · What's new, Settings) with a **search box** that finds any spell, talent,
+What's new, Settings) with a **search box** that finds any spell, talent,
 item, quest or dungeon. Every screen has one sub-tab bar and a **Sources & notes** link that shows
 where its information comes from.
 
@@ -112,12 +115,12 @@ What matters right now, every time you open the window:
   Apprentice Riding (100g at 40) and Journeyman Riding (1000g at 60) with a progress bar, and your next
   Mage class quest.
 - **Needs attention**: missing buffs, conjured food and water running low, upgrades sitting in your
-  bags, unread news and new lessons, each with a button that takes you there.
+  bags and unread news, each with a button that takes you there.
 - **Your rotation at a glance**, and the latest changes.
 
 ### The mage buttons
 
-Three buttons on one small bar: **Conjure**, **Arcane Intellect** and **Hand out**.
+Three buttons on one small bar: **Conjure**, **Buff** and **Hand out**.
 
 <p align="center"><img src="docs/img/mage-bar.webp" alt="The mage bar in game: Conjure (water 19/20), Arcane Intellect (all buffed) and Hand out with water and food counts" width="420">
 <img src="docs/img/mage-bar-tooltip.webp" alt="Parzelle casting Arcane Intellect, with the buff button's tooltip" width="360"></p>
@@ -134,41 +137,65 @@ button moves on to the next thing. Keep pressing until you're stocked up.
 2. **Water**, until you reach your target.
 3. **Food**, until you reach your target.
 
-Targets are yours to set under *Settings › Mage buttons* (by default 20 water, 20 food and 1 gem).
-It only uses conjure spells you know, and it shows up once you know one. When you're running low,
-Home and a short line after login remind you.
+Targets are yours to set under *Settings › Mage buttons* (by default 20 water, 20 food and 1 gem;
+big stockpiles like 200 water and 80 food work too). It only uses conjure spells you know, and it
+shows up once you know one. When you're running low, Home and a short line after login remind you.
 
-#### Arcane Intellect: buff next
+**Right-click** always conjures water and **Shift+right-click** always conjures food, whatever the
+left click would make.
 
-**One press buffs the nearest friendly player who's missing Arcane Intellect:** you first, then your
-group (nearest first), your target, then players with friendly nameplates shown (Shift+V). Warriors
-and Rogues are skipped, because they have no mana. The name under the button is who's next, with a
-"+2" when more people are waiting. Out-of-range and already-buffed players are skipped.
+#### Buff: one press, the next buff
 
-If your spellbook has **Arcane Brilliance**, the button uses it when 3 or more of your party need the
-buff (you can turn this off). No WoW Forever source mentions Arcane Brilliance, so it's only used once
-you actually have it.
+**One press does the next thing on the list**, and the button shows it (icon, who, and "+2" when
+more are waiting):
+
+1. **Your own buffs** that are missing or about to run out (under 60 seconds by default; 30 or 120 if
+   you prefer): your armor, Arcane Intellect, and Ice Barrier when your profile is Frost. Armor is one
+   family: Frost, Ice or Mage Armor, whichever you choose (or *Auto*), never two at once.
+2. **Your buff food** when Well Fed is missing (while leveling, food that adds experience wins), and
+   **a weapon oil** on your weapon (wizard and mana oils first; a lure on a fishing pole). Out of
+   combat and not mounted.
+3. **Other players**, out of combat: your group (nearest first), your target, then players with
+   friendly nameplates shown (Shift+V). They get Arcane Intellect in a rank that lands on their level.
+   Warriors and Rogues are skipped (no mana), and so is anyone flagged for PvP unless you are too.
+
+**Amplify Magic** and **Dampen Magic** can join the list (for you and your group only); they're off
+until you tick them. Mana Shield and the wards are short combat shields, so they're not on it.
+
+- **Shift-click** skips something for 2 minutes. If the game refuses a cast (for any reason but low
+  mana), it's skipped too, and chat says why.
+- If your spellbook has **Arcane Brilliance** and you carry Arcane Powder, the button uses it when 3
+  or more of your party need Intellect (you can turn this off). No WoW Forever source mentions Arcane
+  Brilliance, so it's only used once you actually have it.
+- A sound plays when one of your own buffs drops, and **Camp Benefits** gets a ding and a chat line
+  when it lands. Both can be turned off.
+- The button hides itself when there's nothing to do, and the reminders don't nag about a buff the
+  button already handles.
+- In combat it keeps what it had: the game doesn't let addons change secure buttons in a fight, and
+  Forever hides buff details then. It catches up the moment combat ends.
 
 #### Hand out: food and water for your group
 
 - **Left-click** opens a trade with your target (a friendly player), or the next person in your
-  group who hasn't had any yet. People low on mana go first. **The trade window fills itself**: by
-  default 20 water and 20 food, in the best rank that person can use. **You press Trade.**
+  group who hasn't had any yet. People low on mana go first. **The trade window fills itself** with
+  that player's class amounts (below), in the best rank they can use. **You press Trade.**
 - **Right-click** lists your group with everyone's mana. Click a name to trade them. You can also
   tell the group your water's up, or start the list over.
 - **Anyone in your group who opens a trade with you** gets the same offer automatically (this can be
   turned off). Players outside your group get nothing unless you press **Add food & water** under the
   trade window.
-- Warriors and Rogues get food only. Amounts, auto-offer and the optional chat line ("Water's up!
-  Open a trade with me and I'll fill it.") are under *Settings › Mage buttons*. The chat line is off
+- Warriors and Rogues get food only. Amounts, auto-fill and the optional chat line ("Water's up!
+  Open a trade with me and I'll fill it.") are under *Settings › Supplies*. The chat line is off
   by default and only ever sent when you click.
 
 #### Make them yours
 
-The three buttons sit side by side on one small bar. Drag the strip above them to move it
-(`/parzelle bar` puts it back). No key is bound by default. Set one for Conjure or Arcane Intellect
-under *Settings › Mage buttons › Set key* (or `/parzelle conjure key`, `/parzelle buff key`). Shift,
-Ctrl, Alt and extra mouse buttons work; Super/Meta combos are never used.
+The three buttons sit side by side on one small bar. It's locked: press **Move bar** in
+*Settings › Mage buttons* (or `/parzelle bar move`), drag the strip above it, then **Done**
+(`/parzelle bar done`). `/parzelle bar` puts it back. No key is bound by default. Set one for Conjure
+or Buff under *Settings › Mage buttons › Set key* (or `/parzelle conjure key`, `/parzelle buff key`);
+a key you set for the v0.1 Arcane Intellect button carries over. Shift, Ctrl, Alt and extra mouse
+buttons work; Super/Meta combos are never used.
 
 **Blizzard's rules, kept:** one press, one cast; the addon never casts on its own. The buttons run
 their own `/cast` line (no macros in your macro list, no `/click`). What they cast and who they target
@@ -176,6 +203,34 @@ only change out of combat. Trading needs your clicks too: the addon opens and fi
 window, but the final **Trade** click is always yours.
 
 <sub>There's a [live demo](https://parzelles-addon.myazerothlife.com/#conjure) of the order on the website.</sub>
+
+### Supplies: hand-out amounts, supply control and the Quick Bar
+
+Under *Settings › Supplies*:
+
+- **Amounts by class** for the Hand out trade fill (0 means none of that kind), with a button to
+  reset them:
+
+  | Class | Water | Food |
+  |---|---:|---:|
+  | Priest | 60 | 20 |
+  | Mage, Warlock, Druid, Paladin, Shaman | 40 | 20 |
+  | Hunter | 20 | 40 |
+  | Warrior, Rogue | 0 | 40 |
+
+  The class comes from the trade window, or by matching the player's name against your target,
+  group, guild, friends and players the addon has seen before (Forever names like "First Last"
+  included). If it can't tell, chat says so and your flat amounts (20 water / 20 food) are used.
+  Chat also says when you're short of stock. **Fill the trade window automatically** can be turned
+  off; then only trades you start with Hand out fill themselves.
+- **Supply control:** a separate small pair of buttons, Conjure Water and Conjure Food, with stock
+  badges. Movable, lockable, three sizes. Off by default (the Conjure button already covers it).
+- **Quick Bar:** one button per kind of consumable (health potion, mana potion, food, buff food,
+  water, healthstone, bandage, scroll, elixir, weapon oil) showing the best one in your bags, with
+  its count and cooldown. Click to use that exact stack. Horizontal or vertical, collapsible,
+  lockable; hide any kind; use the smallest stack first; pick buff food for Automatic, Tank, DPS,
+  Healer or Fishing, or mark favorites. Buff food is only eaten from its own button. Raw meat,
+  crafting materials and the Hearthstone are never picked.
 
 ### Rotation, crowd control and mana
 
@@ -247,24 +302,6 @@ Recommended builds for your spec, **drawn on Forever's own talent trees**. You s
 the game's tooltip on hover, and a list of what the build takes. Each build is checked against the
 current trees, and one that no longer fits shows its link instead of a wrong picture.
 
-### Learn the Mage
-
-Everything about the class, unlocked as you level:
-
-<p align="center"><img src="docs/img/learn.webp" alt="Learn the Mage: lessons unlocked by level 8" width="640"></p>
-
-| Section | What's in it |
-|---|---|
-| **Lessons** | Short lessons that unlock by level, plus a hint the first time you learn a spell |
-| **Spells** | Every Mage spell: what it does, when to use it, which rank, and how your spec uses it |
-| **Talents** | Every talent, with what it does and when to take it |
-| **How the class works** | Mana, downranking, crowd control, Forever's new Comprehension tradeskill and more |
-| **In a group** | Your job in a dungeon, crowd control, mana breaks |
-| **Leveling** | Tips for each spec |
-| **Common mistakes** | And how to avoid them |
-
-Anything the sources couldn't confirm is marked as such.
-
 ### What's new and reminders
 
 - **What's new** collects Forever and Mage changes, newest first, with an unread count. Addons can't
@@ -273,7 +310,8 @@ Anything the sources couldn't confirm is marked as such.
   releases from public news feeds.
 - **Reminders** for Arcane Intellect, your armor spell, Ice Barrier (Frost), conjured stock, reagents
   and your wand appear on Home and as a small pop-up out of combat. Choose which ones under
-  *Settings › Reminders*.
+  *Settings › Reminders*. Buffs the buff button watches are left to the button, so you're never told
+  twice.
 
 ### Settings, specs and dual spec
 
@@ -281,7 +319,7 @@ Anything the sources couldn't confirm is marked as such.
   choice. With **dual spec** (learned at level 40), profile A follows talent spec 1 and B follows
   talent spec 2. Swap specs and the addon switches with you. You can also switch by hand from the
   header.
-- **Settings** sub-tabs: General · Mage buttons · Tooltips & bags · Reminders · About the data
+- **Settings** sub-tabs: General · Mage buttons · Supplies · Tooltips & bags · Reminders · About the data
   (research gaps, conflicts between sources, assumptions, and every source link) · About (version,
   links, credits, and Parzelle Starfall, the Mage it's named for).
 
@@ -294,17 +332,20 @@ Anything the sources couldn't confirm is marked as such.
 | `/parzelle` or `/mage` | Open or close the window |
 | `/parzelle spec arcane\|fire\|frost` | Set the spec for the active profile |
 | `/parzelle profile A\|B` | Switch profile |
-| `/parzelle home` · `rotation` · `gear` · `leveling` · `talents` · `learn` · `news` · `settings` | Open a screen |
-| `/parzelle trainer` · `quests` · `riding` · `portals` · `cc` · `mana` · `reminders` · `sources` · `about` | Open a sub-tab directly |
+| `/parzelle home` · `rotation` · `gear` · `leveling` · `talents` · `news` · `settings` | Open a screen |
+| `/parzelle trainer` · `quests` · `riding` · `portals` · `cc` · `mana` · `reminders` · `supplies` · `sources` · `about` | Open a sub-tab directly |
 | `/parzelle conjure` | Show or hide the Conjure Button |
 | `/parzelle conjure key` | Bind a key to the Conjure Button |
 | `/parzelle conjure debug` | Show what the Conjure Button is set to cast and why |
-| `/parzelle buff` | Show or hide the Arcane Intellect button (`key` binds it, `debug` explains it) |
+| `/parzelle buff` | Show or hide the buff button (`key` binds it, `debug` explains what's next and why, `test` keeps it on the bar to preview) |
 | `/parzelle share` | Hand out: trade your target or the next person in your group |
 | `/parzelle share menu` | Pick who to hand out to (with everyone's mana) |
 | `/parzelle share reset` | Start the hand-out list over |
 | `/parzelle share toggle` | Show or hide the Hand out button |
 | `/parzelle bar` | Move the mage buttons back to the default spot |
+| `/parzelle bar move` · `bar done` | Unlock the mage bar to drag it, then lock it again |
+| `/parzelle quickbar` | Show or hide the Quick Bar (`reset` moves it back) |
+| `/parzelle scan` | Rescan your bags for consumables |
 | `/parzelle hud` | Show or hide the on-screen rotation helper |
 | `/parzelle reset-hud` | Move the rotation helper back to its default spot |
 | `/parzelle remind` | Check your buffs, conjured stock and wand now |
@@ -337,9 +378,9 @@ The full list is under *Settings › About the data*.
 <summary><b>Is it allowed?</b></summary>
 
 Yes. It's advice and information, and it follows Blizzard's addon rules. The only things that ever
-cast a spell are your own clicks or key presses on the Conjure, Arcane Intellect and travel bar
-buttons, one cast each. The Hand out button opens and fills a trade window, but the final Trade click
-is yours. No macros, nothing automatic.
+cast a spell or use an item are your own clicks or key presses on the Conjure, Buff, Quick Bar,
+supply and travel bar buttons, one each. The Hand out button opens and fills a trade window, but the
+final Trade click is yours. No macros, nothing automatic.
 </details>
 
 <details>
@@ -353,7 +394,7 @@ talents, quests and gear all differ from Classic.
 <summary><b>Will it play the game for me?</b></summary>
 
 No. Blizzard doesn't allow that. The rotation helper suggests, the Polymorph tracker watches, and the
-Conjure, Arcane Intellect and travel bar buttons cast once per press, and you press Trade yourself.
+Conjure, Buff and travel bar buttons cast once per press, and you press Trade yourself.
 Everything else is information.
 </details>
 
@@ -375,7 +416,8 @@ Not as a macro: Forever's `/click` command won't press addon buttons. Bind it to
 <summary><b>Does it get along with Pawn and other addons?</b></summary>
 
 It has no dependencies. Its bag highlight is drawn separately from Pawn's upgrade arrow, and its
-tooltip lines appear alongside other addons' lines.
+tooltip lines appear alongside other addons' lines. If you also run Pocket Buffs or
+ForeverConsumables, turn them off: they'd show a second buff button and fill trades a second time.
 </details>
 
 <details>
@@ -415,11 +457,11 @@ Playing a Priest? Try the sister addon, **[Andric's Addon](https://andricsaddon.
 |---|---|
 | `ParzellesAddon_Forever.toc`, `ParzellesAddon.toc` | Addon manifests (Interface 16001) |
 | `Core/` | Start-up and the Forever-only check (`WOW_PROJECT_ID == 18`), saved settings with the A/B profiles, specs, dual spec, events and slash commands |
-| `Modules/` | Logic: stat parsing and gear scoring, tooltips, rotation engine, fight summary, conjured stock, Polymorph tracking, travel, training, quests and gold goals, reminders, lessons, map pins |
-| `UI/` | Window, widget kit, rotation helper, Conjure Button, bag highlights, minimap button, and one file per screen in `UI/Panels/` (including the travel bar in `Portals.lua`) |
+| `Modules/` | Logic: stat parsing and gear scoring, tooltips, rotation engine, fight summary, conjured stock, the buff queue, consumables (bag scanner), hand-out trades, Polymorph tracking, travel, training, quests and gold goals, reminders, map pins |
+| `UI/` | Window, widget kit, rotation helper, mage bar (Conjure, Buff, Hand out), supply control, Quick Bar, bag highlights, minimap button, and one file per screen in `UI/Panels/` (including the travel bar in `Portals.lua`) |
 | `Data/` | **Generated** Lua data. Don't edit by hand |
 | `research/` | Source data: `data.json` (facts, each with source and date), `talents_mage.json`, `item_sources.json`, `sources.md`, `NOTES.md` |
-| `content/learn.json` | Teaching text and rotation priorities, sourced and flagged ([format](content/README.md)) |
+| `content/play.json` | Rotation priorities, Crowd control and Mana notes, leveling tips: sourced and flagged ([format](content/README.md)) |
 | `tools/` | Data generator, fetchers, dev install script, and the [change poller](tools/mage-changes-poller/README.md) |
 | `tests/` | Headless Lua tests with a strict WoW API mock |
 | `docs/` | The [website](https://parzelles-addon.myazerothlife.com) (GitHub Pages) |
